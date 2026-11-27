@@ -5,7 +5,7 @@ from fastapi.templating import Jinja2Templates
 from auth import is_configured
 
 # Bump when static files change so browsers drop cached copies.
-STATIC_VERSION = "20261127d"
+STATIC_VERSION = "20261127e"
 
 
 def create_templates() -> Jinja2Templates:

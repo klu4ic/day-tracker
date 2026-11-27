@@ -141,6 +141,7 @@ function rowHTML(t, i) {
     const on = run && run.k === cur && run.id === t.id;
     ctr = `<span class="val" id="t-${id}">${fmtT(v)}</span>`
       + `<button class="btn" data-a="treset" data-id="${id}" aria-label="Обнулити таймер">↺</button>`
+      + (done ? '' : `<button class="btn" data-a="tdone" data-id="${id}" aria-label="Позначити виконаною" title="Зарахувати як виконану">${UI.check}</button>`)
       + `<button class="btn main" data-a="timer" data-id="${id}" aria-label="${on ? 'Пауза' : 'Старт'}">${on ? UI.pause : UI.play}</button>`;
   }
   if (t.kind !== 'timer') {
@@ -255,6 +256,10 @@ function act(a, id) {
       run = { k: cur, id, t0: Date.now(), notified: before.v >= t.target };
       chime(true);
     }
+  } else if (a === 'tdone') {
+    // done without (or with part of) the timer: count it as the full target
+    if (run && run.k === cur && run.id === id) stopRun();
+    setVal(cur, id, Math.max(val(cur, id), t.target));
   } else if (a === 'treset') {
     if (run && run.k === cur && run.id === id) run = null;
     setVal(cur, id, 0);
