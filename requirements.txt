@@ -1,0 +1,8 @@
+fastapi
+uvicorn[standard]
+sqlalchemy
+alembic
+jinja2
+
+# HTTP client for API tests (fastapi.testclient).
+httpx

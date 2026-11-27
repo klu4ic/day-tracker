@@ -1,0 +1,81 @@
+import datetime
+import importlib.util
+import unittest
+from zoneinfo import ZoneInfo
+
+from tests.helpers import OTHER, SignedInClient
+
+# The app reads Kyiv wall-clock time itself, so API tests use the real current day.
+TODAY = datetime.datetime.now(ZoneInfo('Europe/Kyiv')).date()
+FUTURE = TODAY + datetime.timedelta(days=30)
+
+DEPENDENCIES_AVAILABLE = bool(importlib.util.find_spec('fastapi') and importlib.util.find_spec('httpx'))
+
+
+@unittest.skipUnless(DEPENDENCIES_AVAILABLE, 'FastAPI and httpx are required for API tests')
+class TrackerApiTest(unittest.TestCase):
+    def setUp(self):
+        self.api = SignedInClient(self)
+
+    def test_page_and_tasks(self):
+        page = self.api.get('/')
+        self.assertEqual(page.status_code, 200)
+        self.assertIn('ПУЛЬТ', page.text)
+        tasks = self.api.get('/api/tasks').json()
+        self.assertEqual(len(tasks), 7)
+        self.assertEqual(page.headers['cache-control'], 'no-store')
+
+    def test_progress_round_trip(self):
+        day = TODAY.isoformat()
+        self.api.get('/api/tasks')
+        self.assertEqual(self.api.put(f'/api/days/{day}/new', json={'value': 2}).status_code, 200)
+        self.assertEqual(self.api.put(f'/api/days/{day}/call1', json={'value': 1}).status_code, 200)
+        self.assertEqual(self.api.get('/api/days').json(), {day: {'new': 2, 'call1': 1}})
+        self.assertEqual(self.api.get('/api/days/summary').json()['today_progress'], 0.3333)
+        self.assertEqual(self.api.delete(f'/api/days/{day}').status_code, 204)
+        self.assertEqual(self.api.get('/api/days').json(), {})
+
+    def test_errors_map_to_http_codes(self):
+        self.api.get('/api/tasks')
+        self.assertEqual(self.api.put(f'/api/days/{FUTURE}/new', json={'value': 1}).status_code, 422)
+        self.assertEqual(self.api.put(f'/api/days/{TODAY}/nope', json={'value': 1}).status_code, 404)
+        dup = {'key': 'new', 'name': 'x', 'kind': 'count', 'target': 2}
+        self.assertEqual(self.api.post('/api/tasks', json=dup).status_code, 409)
+        self.assertEqual(self.api.patch('/api/tasks/9999', json={'name': 'x'}).status_code, 404)
+
+    def test_import(self):
+        self.api.get('/api/tasks')
+        r = self.api.post('/api/days/import', json={'days': {TODAY.isoformat(): {'new': 1, 'x': 1}}})
+        self.assertEqual(r.json(), {'imported': 1})
+
+
+@unittest.skipUnless(DEPENDENCIES_AVAILABLE, 'FastAPI and httpx are required for API tests')
+class AccessTest(unittest.TestCase):
+    def test_not_allowed_email_is_refused(self):
+        api = SignedInClient(self, identity=OTHER)
+        self.assertEqual(api.get('/api/tasks').status_code, 403)
+        self.assertEqual(api.get('/').status_code, 403)
+
+    def test_allow_list_admits_other_users_with_separate_data(self):
+        api = SignedInClient(self, identity=OTHER, allowed_emails=[OTHER['email']])
+        self.assertEqual(api.get('/api/days').json(), {})
+        self.assertEqual(len(api.get('/api/tasks').json()), 7)
+
+    def test_without_session(self):
+        api = SignedInClient(self)
+        api.client.cookies.clear()
+        self.assertEqual(api.get('/api/tasks').status_code, 401)
+        page = api.get('/', follow_redirects=False)
+        self.assertEqual(page.status_code, 302)
+        self.assertTrue(page.headers['location'].endswith('/login'))
+        self.assertEqual(api.get('/login').status_code, 200)
+        self.assertEqual(api.get('/healthz').json(), {'status': 'ok'})
+
+    def test_cross_origin_writes_are_rejected(self):
+        api = SignedInClient(self)
+        r = api.put(f'/api/days/{TODAY}/new', json={'value': 1}, headers={'Origin': 'https://evil.example'})
+        self.assertEqual(r.status_code, 403)
+
+
+if __name__ == '__main__':
+    unittest.main()

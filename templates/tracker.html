@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="theme-color" content="#050716"/>
+  <title>Пульт дня</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="{{ root_path }}/static/css/tracker.css?v={{ static_version }}"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" defer></script>
+  <script type="module" src="{{ root_path }}/static/js/tracker.js?v={{ static_version }}"></script>
+</head>
+<body class="loading" data-root="{{ root_path }}">
+<header class="top">
+  <div class="sign">ПУЛЬТ<span>·</span>ДНЯ</div>
+  <div class="streak">серія <b id="streak">0</b></div>
+  <nav class="datenav" aria-label="Вибір дня">
+    <button id="prev" type="button" aria-label="Попередній день">‹</button>
+    <div class="d"><span id="ddate"></span><small id="dname">сьогодні</small></div>
+    <button id="next" type="button" aria-label="Наступний день">›</button>
+  </nav>
+  <button class="logout" id="logout" type="button">вийти</button>
+</header>
+
+<main class="wrap">
+  <div class="grid">
+    <section class="stage" id="stage" aria-label="Реактор прогресу">
+      <canvas id="gl"></canvas><i></i><i></i><i></i>
+      <div class="read"><div class="num" id="pct">0<sup>%</sup></div><p id="sub"></p></div>
+      <div class="foot"><span id="mood"></span><span id="bonus"></span></div>
+    </section>
+
+    <section>
+      <div class="bar-h"><h2>На сьогодні</h2><button class="ghost" id="reset" type="button">скинути</button></div>
+      <div id="list"></div>
+    </section>
+  </div>
+
+  <section class="hist">
+    <div class="bar-h"><h2>21 день</h2><span class="mono" style="color:var(--mute);font-size:13px">клік по дню → відкрити</span></div>
+    <div class="sky" id="cells"></div>
+    <div class="days"><span id="dFrom"></span><span>сьогодні</span></div>
+    <div class="ticker">
+      <span>закрито <b id="sClosed">0</b></span>
+      <span>рекорд <b id="sBest">0</b></span>
+      <span>середнє <b id="sAvg">0%</b></span>
+      <span>розробка <b id="sDev">0 год</b></span>
+      <span id="sync">…</span>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status"></div>
+</body>
+</html>

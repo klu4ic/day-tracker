@@ -1,19 +1,13 @@
-# python
-__pycache__/
-*.py[cod]
-.venv/
-venv/
-.pytest_cache/
-.ruff_cache/
-
-# local config & data
-backend/.env
-backend/data/
 *.db
 *.db-wal
 *.db-shm
-
-# os / editors
+*.bak
+config.json
+__pycache__/
+*.pyc
+env/
+venv/
+.venv/
+.pytest_cache/
+.ruff_cache/
 .DS_Store
-.idea/
-.vscode/

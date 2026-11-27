@@ -1,142 +1,79 @@
-# Day Tracker — пульт дня
+# Day Tracker — Пульт дня
 
-Щоденний трекер робочих задач з неоновим 3D-реактором.
-Бекенд на FastAPI, дані в базі, вхід за паролем, синхронізація між пристроями.
+Щоденний трекер робочих задач з неоновим 3D-реактором. FastAPI + SQLite, вхід через Supabase (той самий акаунт, що в ERP).
 
-## Структура
+Документація:
+- `ARCHITECTURE.md` — структура, потік запитів, авторизація, міграції;
+- `BUSINESS_RULES.md` — як рахуються задачі, прогрес дня і серія;
+- `AGENTS.md` — правила розробки.
 
-```
-backend/
-  app/
-    main.py          FastAPI-застосунок, віддає і API, і фронтенд
-    config.py        налаштування (env DT_* або backend/.env)
-    db.py            SQLAlchemy engine/session
-    models.py        users, sessions, tasks, entries
-    schemas.py       Pydantic-схеми запитів/відповідей
-    security.py      argon2-паролі, токени сесій, ліміт спроб входу
-    deps.py          поточний користувач, CSRF-перевірка
-    services.py      створення користувача + стандартні задачі
-    cli.py           адмін-команди
-    routers/         auth, tasks, days
-  alembic/           міграції БД
-  tests/             pytest
-frontend/
-  index.html
-  css/style.css
-  js/app.js          стан, рендер, синхронізація
-  js/api.js          fetch-обгортка
-  js/reactor.js      3D-сцена (Three.js)
-deploy/              systemd-юніт і nginx-конфіг
-```
-
-## Модель даних
-
-- **tasks**: задачі користувача (ключ, назва, тип `count | check | timer`, ціль, колір, іконка, порядок).
-  Видалення = архівація, тому історія не губиться.
-- **entries**: прогрес однієї задачі за один день (`task_id + day` унікальні).
-- **sessions**: сесії входу. У базі зберігається тільки хеш токена.
-
-## API
-
-| Метод | Шлях | Що робить |
-|---|---|---|
-| POST | `/api/auth/login` | вхід, ставить httpOnly cookie |
-| POST | `/api/auth/logout` | вихід |
-| GET | `/api/auth/me` | поточний користувач |
-| GET | `/api/tasks` | список задач |
-| POST | `/api/tasks` | нова задача |
-| PATCH | `/api/tasks/{id}` | змінити задачу |
-| DELETE | `/api/tasks/{id}` | архівувати задачу |
-| PUT | `/api/tasks/order` | змінити порядок |
-| GET | `/api/days?start=&end=` | прогрес за період `{дата: {ключ: значення}}` |
-| PUT | `/api/days/{date}/{task_key}` | записати значення `{ "value": 2 }` |
-| DELETE | `/api/days/{date}` | скинути день |
-| POST | `/api/days/import` | разовий перенос даних зі старої версії (нічого не перезаписує) |
-
-Усі запити, що змінюють дані, мають містити заголовок `X-Requested-With: day-tracker`
-(захист від CSRF, фронтенд додає його сам). З `DT_DEBUG=true` документація відкривається на `/api/docs`.
-
-## Локальний запуск
+## Встановлення
 
 ```bash
-cd backend
-python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements-dev.txt
-cp .env.example .env              # DT_COOKIE_SECURE=false для http://localhost
-alembic upgrade head              # створює базу backend/data/day_tracker.db
-python -m app.cli create-user evkei
-uvicorn app.main:app --reload --port 8010
+python3 -m venv env
+env/bin/python -m pip install -r requirements.txt
+cp config.json.example config.json      # Supabase url/anon_key як в erp/config.json + свій email
+env/bin/alembic upgrade head            # створює day_tracker.db
 ```
 
-Відкрити http://localhost:8010 і увійти.
-
-Тести і лінтер:
+## Запуск
 
 ```bash
-cd backend
-pytest
-ruff check .
+env/bin/python app.py                   # http://127.0.0.1:8093
 ```
 
-## Деплой на сервер (systemd + nginx)
+Локально по http cookie ставляться без `Secure`, тож вхід працює і на localhost.
 
-Приклад для `day.ecomtools.com.ua`, проєкт у `/opt/day-tracker`.
+## Тести
 
 ```bash
-# 1. код
-sudo git clone https://github.com/klu4ic/day-tracker.git /opt/day-tracker
-cd /opt/day-tracker/backend
+env/bin/python -m unittest discover -s tests -p 'test_*.py'
+env/bin/python startup_smoke.py
+```
 
-# 2. оточення
-sudo python3 -m venv .venv
-sudo .venv/bin/pip install -r requirements.txt
-sudo cp .env.example .env
-sudo sed -i 's/DT_COOKIE_SECURE=false/DT_COOKIE_SECURE=true/' .env
+## Перший деплой
 
-# 3. база і користувач
-sudo .venv/bin/alembic upgrade head
-sudo .venv/bin/python -m app.cli create-user evkei
-sudo chown -R www-data:www-data /opt/day-tracker/backend/data
+```bash
+cd /home/klu4ic/128k-codebase
+git clone https://github.com/klu4ic/day-tracker.git
+cd day-tracker
+python3 -m venv env
+env/bin/python -m pip install -r requirements.txt
+cp config.json.example config.json && nano config.json
+env/bin/alembic upgrade head
+env/bin/python -m unittest discover -s tests -p 'test_*.py'
+env/bin/python startup_smoke.py
 
-# 4. сервіс
-sudo cp ../deploy/day-tracker.service /etc/systemd/system/
+sudo cp extra/day-tracker.service /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl enable --now day-tracker
-curl -s http://127.0.0.1:8010/api/health      # {"status":"ok"}
+sudo systemctl enable --now day-tracker.service
+curl -s http://127.0.0.1:8093/healthz          # {"status":"ok"}
+```
 
-# 5. nginx + HTTPS
-sudo cp ../deploy/nginx.conf /etc/nginx/sites-available/day-tracker
-sudo ln -s /etc/nginx/sites-available/day-tracker /etc/nginx/sites-enabled/
-sudo nginx -t && sudo systemctl reload nginx
+nginx: окремий server-блок для `day.ecomtools.com.ua` з location із `extra/nginx/day-tracker.conf.example`, потім
+
+```bash
 sudo certbot --nginx -d day.ecomtools.com.ua
+sudo nginx -t && sudo systemctl reload nginx
 ```
 
-DNS: A-запис `day` на IP сервера (той самий, що і для `tracker`).
+DNS: A-запис `day` на IP сервера.
 
-### Оновлення
+## Оновлення
 
 ```bash
-cd /opt/day-tracker && sudo git pull
-cd backend
-sudo .venv/bin/pip install -r requirements.txt
-sudo .venv/bin/alembic upgrade head
-sudo systemctl restart day-tracker
+git pull
+env/bin/python -m pip install -r requirements.txt
+cp day_tracker.db "day_tracker.db.before_deploy_$(date +%Y%m%d_%H%M%S).bak"
+env/bin/alembic upgrade head
+env/bin/python -m unittest discover -s tests -p 'test_*.py'
+env/bin/python startup_smoke.py
+sudo systemctl restart day-tracker.service
+sudo journalctl -u day-tracker.service --since "1 minute ago" --no-pager
 ```
 
-### Бекап
-
-Уся база в одному файлі `backend/data/day_tracker.db`. Безпечна копія на ходу:
-
-```bash
-sqlite3 /opt/day-tracker/backend/data/day_tracker.db ".backup '/root/backups/day-$(date +%F).db'"
-```
-
-## Якщо проєкт розростеться
-
-- **Postgres**: `pip install "psycopg[binary]"` і `DT_DATABASE_URL=postgresql+psycopg://...`, міграції ті самі.
-- **Нові поля/таблиці**: змінити `models.py`, потім `alembic revision --autogenerate -m "..."` і `alembic upgrade head`.
-- **Кілька воркерів uvicorn**: ліміт спроб входу зараз у памʼяті процесу, тоді його варто перенести в Redis або БД.
+У журналі має бути `Application startup complete`.
 
 ## iPhone
 
-Відкрити сайт у Safari → «Поділитися» → «На екран Початок».
+Safari → «Поділитися» → «На екран Початок».

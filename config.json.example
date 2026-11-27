@@ -1,0 +1,9 @@
+{
+  "supabase": {
+    "url": "https://YOUR-PROJECT.supabase.co",
+    "anon_key": "the same anon key as in erp/config.json"
+  },
+  "access_control": {
+    "emails": ["you@example.com"]
+  }
+}

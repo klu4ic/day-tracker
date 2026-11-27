@@ -1,0 +1,12 @@
+[Unit]
+Description=Day Tracker Service
+After=network.target
+
+[Service]
+User=klu4ic
+WorkingDirectory=/home/klu4ic/128k-codebase/day-tracker
+ExecStart=/home/klu4ic/128k-codebase/day-tracker/env/bin/python /home/klu4ic/128k-codebase/day-tracker/app.py
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
