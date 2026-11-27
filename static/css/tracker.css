@@ -162,3 +162,15 @@ dialog.plan::backdrop{background:rgba(3,4,14,.75);backdrop-filter:blur(4px)}
 .logout.sound{width:44px;display:grid;place-items:center}
 .logout.sound svg{width:20px;height:20px}
 .logout.sound[aria-pressed=true]{color:#ff7aa8}
+
+/* mobile: the header scrolls away with the page instead of pinning two rows of controls */
+@media(max-width:900px){
+  .top{position:relative;backdrop-filter:none;background:rgba(5,7,22,.6)}
+  body{background-attachment:scroll}
+}
+@media(max-width:600px){
+  .top{gap:8px 10px;padding:12px 16px}
+  .top .logout.sound{margin-inline-start:auto}
+  .top .datenav{order:10}
+  .logout{padding:0 4px}
+}
