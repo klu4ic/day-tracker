@@ -19,8 +19,10 @@ env/bin/alembic upgrade head            # створює day_tracker.db
 ## Запуск
 
 ```bash
-env/bin/python app.py                   # http://127.0.0.1:8093
+env/bin/python app.py                   # http://127.0.0.1:8094
 ```
+
+Порт за замовчуванням 8094 (8092 зайнятий erp, 8093 — sd_agent); інший можна задати через `DAY_TRACKER_PORT`.
 
 Локально по http cookie ставляться без `Secure`, тож вхід працює і на localhost.
 
@@ -47,7 +49,7 @@ env/bin/python startup_smoke.py
 sudo cp extra/day-tracker.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now day-tracker.service
-curl -s http://127.0.0.1:8093/healthz          # {"status":"ok"}
+curl -s http://127.0.0.1:8094/healthz          # {"status":"ok"}
 ```
 
 nginx: окремий server-блок для `day.ecomtools.com.ua` з location із `extra/nginx/day-tracker.conf.example`, потім

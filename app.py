@@ -41,5 +41,6 @@ app.include_router(create_progress_router(router_services.ProgressServices(now_l
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run("app:app", host="127.0.0.1", port=8093,
+    # 8092 is erp, 8093 is sd_agent.
+    uvicorn.run("app:app", host="127.0.0.1", port=int(os.environ.get("DAY_TRACKER_PORT", "8094")),
                 root_path=os.environ.get("APP_ROOT_PATH", "").rstrip("/"), reload=False)

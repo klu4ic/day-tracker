@@ -12,7 +12,7 @@ Current domain behavior is documented in `BUSINESS_RULES.md`.
 nginx day.ecomtools.com.ua /
         |
         v
-FastAPI app.py :8093
+FastAPI app.py :8094
         |
         +-- AccessMiddleware (deny by default, Origin check on writes)
         +-- routers -> services -> repositories -> SQLAlchemy -> day_tracker.db

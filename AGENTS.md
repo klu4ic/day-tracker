@@ -8,7 +8,7 @@ Read `ARCHITECTURE.md` for system boundaries and `BUSINESS_RULES.md` for current
 
 - Production runs Python 3.9. Keep all source code and type annotations compatible with Python 3.9 (`Optional[...]`, not `X | None`).
 - The application is a FastAPI modular monolith backed by SQLAlchemy and SQLite.
-- It is deployed by systemd, listens on `127.0.0.1:8093`, and is exposed by nginx at `day.ecomtools.com.ua`.
+- It is deployed by systemd, listens on `127.0.0.1:8094`, and is exposed by nginx at `day.ecomtools.com.ua`.
 - Do not hard-code a URL prefix into application routes; templates and scripts use `root_path`.
 - Do not commit `day_tracker.db`, `config.json`, secrets, virtual environments, caches, or database backups.
 
