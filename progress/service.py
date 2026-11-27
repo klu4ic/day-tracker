@@ -18,6 +18,7 @@ FUTURE_SLACK_DAYS = 0
 DEFAULT_RANGE_DAYS = 400
 MAX_RANGE_DAYS = 800
 MAX_IMPORT_DAYS = 2000
+MAX_SECONDS_PER_DAY = 86_400
 
 
 class ProgressError(ValueError):
@@ -53,27 +54,52 @@ def days_map(db, owner_id: str, start: datetime.date, end: datetime.date) -> Dic
     return result
 
 
-def set_value(db, owner_id: str, day: datetime.date, task_key: str, value, today: datetime.date) -> int:
-    _check_day(day, today)
-    value = _check_value(value)
+def _upsert(db, owner_id: str, day: datetime.date, task_key: str, field: str, amount: int) -> None:
+    """Write one field of the (task, day) entry, leaving the other field as it is."""
     task = task_repository.by_key(db, owner_id, task_key)
     if task is None:
         raise UnknownTask("Задачу не знайдено")
 
-    def upsert() -> None:
+    def write() -> None:
         entry = repository.get_entry(db, task.id, day)
         if entry is None:
-            db.add(models.DayEntry(owner_id=owner_id, task_id=task.id, day=day, value=value))
-        else:
-            entry.value = value
+            entry = models.DayEntry(owner_id=owner_id, task_id=task.id, day=day, value=0, seconds=0)
+            db.add(entry)
+        setattr(entry, field, amount)
         db.commit()
 
     try:
-        upsert()
+        write()
     except IntegrityError:  # a parallel request inserted the same (task, day) first
         db.rollback()
-        upsert()
+        write()
+
+
+def set_value(db, owner_id: str, day: datetime.date, task_key: str, value, today: datetime.date) -> int:
+    _check_day(day, today)
+    value = _check_value(value)
+    _upsert(db, owner_id, day, task_key, "value", value)
     return value
+
+
+def set_seconds(db, owner_id: str, day: datetime.date, task_key: str, seconds, today: datetime.date) -> int:
+    """Total time spent on a task that day (the page sends the running total, not a delta)."""
+    _check_day(day, today)
+    seconds = _check_value(seconds)
+    if seconds > MAX_SECONDS_PER_DAY:
+        raise ProgressError("За день не може бути більше 24 годин")
+    _upsert(db, owner_id, day, task_key, "seconds", seconds)
+    return seconds
+
+
+def time_map(db, owner_id: str, start: datetime.date, end: datetime.date) -> Dict[str, Dict[str, int]]:
+    """{'2026-11-27': {'new': 1250}} — tracked seconds for days that have any."""
+    if start > end or (end - start).days > MAX_RANGE_DAYS:
+        raise ProgressError("Некоректний діапазон дат")
+    result: Dict[str, Dict[str, int]] = {}
+    for day, key, seconds in repository.time_between(db, owner_id, start, end):
+        result.setdefault(day.isoformat(), {})[key] = int(seconds)
+    return result
 
 
 def reset_day(db, owner_id: str, day: datetime.date) -> None:
@@ -103,7 +129,7 @@ def import_days(db, owner_id: str, days: Mapping[datetime.date, Mapping[str, int
                 continue
             if value == 0:
                 continue
-            db.add(models.DayEntry(owner_id=owner_id, task_id=task_id, day=day, value=value))
+            db.add(models.DayEntry(owner_id=owner_id, task_id=task_id, day=day, value=value, seconds=0))
             added += 1
     db.commit()
     return added

@@ -92,6 +92,24 @@ class ProgressServiceTest(unittest.TestCase):
         self.assertEqual(list(service.days_map(self.db, 'u1', YESTERDAY, TODAY)), [YESTERDAY.isoformat()])
         self.assertEqual(list(service.days_map(self.db, 'u2', YESTERDAY, TODAY)), [TODAY.isoformat()])
 
+    def test_time_is_tracked_separately_from_value(self):
+        from progress import service
+
+        service.set_value(self.db, 'u1', TODAY, 'new', 2, TODAY)
+        service.set_seconds(self.db, 'u1', TODAY, 'new', 1500, TODAY)
+        service.set_seconds(self.db, 'u1', TODAY, 'call1', 600, TODAY)
+        service.set_value(self.db, 'u1', TODAY, 'new', 1, TODAY)
+        day = TODAY.isoformat()
+        # time without progress does not show up as progress, and writes never clobber each other
+        self.assertEqual(service.days_map(self.db, 'u1', TODAY, TODAY), {day: {'new': 1}})
+        self.assertEqual(service.time_map(self.db, 'u1', TODAY, TODAY), {day: {'new': 1500, 'call1': 600}})
+        with self.assertRaises(service.ProgressError):
+            service.set_seconds(self.db, 'u1', TODAY, 'new', 86_401, TODAY)
+        with self.assertRaises(service.ProgressError):
+            service.set_seconds(self.db, 'u1', TODAY + datetime.timedelta(days=1), 'new', 5, TODAY)
+        service.reset_day(self.db, 'u1', TODAY)
+        self.assertEqual(service.time_map(self.db, 'u1', TODAY, TODAY), {})
+
     def test_import_never_overwrites_and_skips_junk(self):
         from progress import service
 

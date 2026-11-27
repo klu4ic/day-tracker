@@ -17,6 +17,10 @@ class ValuePayload(BaseModel):
     value: int
 
 
+class SecondsPayload(BaseModel):
+    seconds: int
+
+
 class ImportPayload(BaseModel):
     days: Dict[datetime.date, Dict[str, int]]
 
@@ -42,6 +46,25 @@ def create_router(services: ProgressServices):
             return service.days_map(db, identity.user_id, start, end)
         except service.ProgressError as exc:
             raise _http_error(exc)
+
+    @router.get("/api/days/time")
+    def list_time(start: Optional[datetime.date] = None, end: Optional[datetime.date] = None,
+                  identity: Principal = Depends(require_api_auth), db: Session = Depends(get_db)):
+        end = end or today()
+        start = start or end - datetime.timedelta(days=service.DEFAULT_RANGE_DAYS)
+        try:
+            return service.time_map(db, identity.user_id, start, end)
+        except service.ProgressError as exc:
+            raise _http_error(exc)
+
+    @router.put("/api/days/{day}/{task_key}/time")
+    def set_time(day: datetime.date, task_key: str, body: SecondsPayload,
+                 identity: Principal = Depends(require_api_auth), db: Session = Depends(get_db)):
+        try:
+            seconds = service.set_seconds(db, identity.user_id, day, task_key, body.seconds, today())
+        except service.ProgressError as exc:
+            raise _http_error(exc)
+        return {"day": day.isoformat(), "task_key": task_key, "seconds": seconds}
 
     @router.get("/api/days/summary")
     def days_summary(identity: Principal = Depends(require_api_auth), db: Session = Depends(get_db)):

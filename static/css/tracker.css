@@ -151,3 +151,14 @@ dialog.plan::backdrop{background:rgba(3,4,14,.75);backdrop-filter:blur(4px)}
 .plan-add .btn.main{--c:var(--ice)}
 .plan .err{min-height:20px;color:#ff7aa8;font-size:14px;margin:10px 0 0}
 @media(max-width:600px){.prow{grid-template-columns:32px minmax(0,1fr)}.prow>.tbtn{grid-column:2;justify-self:start}}
+
+/* time tracking on every task */
+.tt{font:700 14px "JetBrains Mono";color:var(--mute);min-width:0;white-space:nowrap}
+.tt.on{color:var(--c);text-shadow:0 0 10px var(--c)}
+.btn.play{color:var(--mute)}
+.btn.play:hover{color:var(--c);border-color:var(--c)}
+.btn.play.on{color:var(--c);border-color:var(--c);box-shadow:0 0 14px color-mix(in oklab,var(--c) 55%,transparent);animation:pulse 1s steps(2) infinite}
+@keyframes pulse{50%{box-shadow:0 0 4px color-mix(in oklab,var(--c) 30%,transparent)}}
+.logout.sound{width:44px;display:grid;place-items:center}
+.logout.sound svg{width:20px;height:20px}
+.logout.sound[aria-pressed=true]{color:#ff7aa8}

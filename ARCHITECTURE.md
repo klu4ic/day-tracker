@@ -41,7 +41,7 @@ FastAPI app.py :8094
 | `todos/` | One-off todos per day: add, finish, edit, postpone, automatic carry-over of unfinished ones |
 | `dashboard/` | The tracker page |
 | `web/` | Shared template setup and helpers |
-| `templates/`, `static/` | Jinja pages, CSS and ES-module scripts: `tracker.js` (plan and day), `todos.js`, `plan.js` (plan editor), `reactor.js` (Three.js) |
+| `templates/`, `static/` | Jinja pages, CSS and ES-module scripts: `tracker.js` (plan and day), `todos.js`, `plan.js` (plan editor), `sound.js` (Web Audio clock sounds), `reactor.js` (Three.js) |
 | `migrations/` | Alembic environment, revisions and schema check |
 | `tests/` | Unit, API, migration and startup smoke tests |
 | `extra/` | systemd unit and nginx example |
@@ -53,7 +53,7 @@ Routers call services. Services use repositories, models and pure helpers. `prog
 ## Data model
 
 - `tasks`: one row per task of a user (`owner_id` = Supabase user id). `key` is unique per user and immutable; tasks are archived, never deleted.
-- `day_entries`: the value of one task on one day (`task_id + day` unique). Count tasks store pieces, check tasks 0/1, timer tasks seconds.
+- `day_entries`: the value of one task on one day (`task_id + day` unique). Count tasks store pieces, check tasks 0/1, timer tasks seconds. `seconds` is time tracked with the play button for non-timer tasks; value and seconds are written independently.
 - `todos`: one-off items. `day` is the day an item is currently planned for, `original_day` the first one, `carry_count` how many times it moved. Carry-over happens lazily when today's list is requested, so no scheduler is needed.
 
 Every query is scoped by `owner_id`, so several allowed accounts never see each other's data.
@@ -64,8 +64,8 @@ The login page signs in against Supabase directly (email + password), then posts
 
 ## Database lifecycle
 
-- Revisions live in `migrations/versions/`. Current head: `20261127_02`.
-- `20261127_01` creates `tasks` and `day_entries`; `20261127_02` adds `todos`.
+- Revisions live in `migrations/versions/`. Current head: `20261127_03`.
+- `20261127_01` creates `tasks` and `day_entries`; `20261127_02` adds `todos`; `20261127_03` adds `day_entries.seconds` (plain `ADD COLUMN`, no rebuild).
 - Deployment runs `alembic upgrade head` explicitly; startup verifies the revision and refuses to start otherwise.
 
 ## Testing strategy

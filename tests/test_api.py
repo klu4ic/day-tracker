@@ -35,6 +35,14 @@ class TrackerApiTest(unittest.TestCase):
         self.assertEqual(self.api.delete(f'/api/days/{day}').status_code, 204)
         self.assertEqual(self.api.get('/api/days').json(), {})
 
+    def test_time_tracking(self):
+        self.api.get('/api/tasks')
+        r = self.api.put(f'/api/days/{TODAY}/anal/time', json={'seconds': 754})
+        self.assertEqual(r.json()['seconds'], 754)
+        self.assertEqual(self.api.get('/api/days/time').json(), {TODAY.isoformat(): {'anal': 754}})
+        self.assertEqual(self.api.get('/api/days').json(), {})
+        self.assertEqual(self.api.put(f'/api/days/{TODAY}/anal/time', json={'seconds': -1}).status_code, 422)
+
     def test_errors_map_to_http_codes(self):
         self.api.get('/api/tasks')
         self.assertEqual(self.api.put(f'/api/days/{FUTURE}/new', json={'value': 1}).status_code, 422)

@@ -44,6 +44,8 @@ class DayEntry(Base):
     task_id = Column(Integer, ForeignKey("tasks.id", ondelete="CASCADE"), nullable=False)
     day = Column(Date, nullable=False)
     value = Column(Integer, nullable=False, default=0)
+    # Time spent on the task that day, tracked with its play button. Timer tasks keep time in `value`.
+    seconds = Column(Integer, nullable=False, default=0, server_default="0")
     updated_at = Column(DateTime, nullable=False, default=utcnow, onupdate=utcnow)
 
 

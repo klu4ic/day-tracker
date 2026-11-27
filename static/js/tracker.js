@@ -2,6 +2,7 @@ import { api, ROOT } from './api.js';
 import { createReactor } from './reactor.js';
 import { createTodos } from './todos.js';
 import { createPlanEditor } from './plan.js';
+import { chime, isMuted, setMuted, tick } from './sound.js';
 
 const ICONS = {
   plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/></svg>',
@@ -14,6 +15,8 @@ const ICONS = {
   dot: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="6"/></svg>',
 };
 const UI = {
+  soundOn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>',
+  soundOff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>',
   check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
   play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>',
   pause: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>',
@@ -28,7 +31,12 @@ const shift = (k, n) => { const d = fromKey(k); d.setDate(d.getDate() + n); retu
 const TODAY = () => key(new Date());
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const COLOR_RE = /^#[0-9a-f]{6}$/i;
-const fmtT = (s) => { s = Math.floor(s); return `${pad(Math.floor(s / 60))}:${pad(s % 60)}`; };
+const fmtT = (s) => {
+  s = Math.floor(s);
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+  return h ? `${h}:${pad(m)}:${pad(s % 60)}` : `${pad(m)}:${pad(s % 60)}`;
+};
+const fmtH = (s) => { const m = Math.round(s / 60); return m >= 60 ? `${Math.floor(m / 60)}г ${pad(m % 60)}хв` : `${m}хв`; };
 const dayLabel = (k, opts) => fromKey(k).toLocaleDateString('uk-UA', opts);
 
 /* ---------- state ---------- */
@@ -36,7 +44,8 @@ let T = [];          // tasks from the server
 let REQ = [];        // required (non-optional) tasks
 let S = {};          // { 'YYYY-MM-DD': { taskKey: value } }
 let cur = TODAY();
-let run = null;      // running timer: { k, id, t0, notified }
+let TM = {};         // { 'YYYY-MM-DD': { taskKey: seconds } } time tracked with play buttons
+let run = null;      // the one running timer: { k, id, t0, notified }
 let reactor = null;
 let hover = -1;
 let todos = null;
@@ -44,20 +53,25 @@ let todosDay = null;
 
 const val = (k, id) => Math.max(0, Number(S[k]?.[id]) || 0);
 const frac = (t, v) => Math.min(v / t.target, 1);
-const live = (k, t) => val(k, t.id) + (run && run.k === k && run.id === t.id ? (Date.now() - run.t0) / 1000 : 0);
+const tsec = (k, id) => Math.max(0, Number(TM[k]?.[id]) || 0);
+const runDelta = (k, t) => (run && run.k === k && run.id === t.id ? (Date.now() - run.t0) / 1000 : 0);
+const live = (k, t) => val(k, t.id) + runDelta(k, t);
+// time spent on a task: timer tasks keep it in their value, the others in TM
+const spent = (k, t) => (t.kind === 'timer' ? live(k, t) : tsec(k, t.id) + runDelta(k, t));
+const isRunning = (t) => Boolean(run && run.k === cur && run.id === t.id);
 const tv = (k, t) => (t.kind === 'timer' ? live(k, t) : val(k, t.id));
 const pct = (k) => (REQ.length ? REQ.reduce((a, t) => a + frac(t, tv(k, t)), 0) / REQ.length : 0);
 const doneCount = (k) => REQ.filter((t) => tv(k, t) >= t.target).length;
 
 /* ---------- server sync: optimistic UI + write queue ---------- */
-const pending = new Map(); // 'day|taskKey' -> value
+const pending = new Map(); // 'v|day|taskKey' (value) or 't|day|taskKey' (seconds) -> number
 let flushTimer = 0;
 let flushing = false;
 
 const sync = (text) => { $('sync').textContent = text; };
 
-function queue(k, id, v) {
-  pending.set(`${k}|${id}`, v);
+function queue(k, id, v, field = 'v') {
+  pending.set(`${field}|${k}|${id}`, v);
   clearTimeout(flushTimer);
   flushTimer = setTimeout(flush, 400);
 }
@@ -68,8 +82,9 @@ async function flush() {
   let ok = true;
   try {
     for (const [pk, v] of [...pending]) {
-      const [k, id] = pk.split('|');
-      await api('PUT', `/api/days/${k}/${encodeURIComponent(id)}`, { value: Math.round(v) });
+      const [field, k, id] = pk.split('|');
+      if (field === 't') await api('PUT', `/api/days/${k}/${encodeURIComponent(id)}/time`, { seconds: Math.round(v) });
+      else await api('PUT', `/api/days/${k}/${encodeURIComponent(id)}`, { value: Math.round(v) });
       if (pending.get(pk) === v) pending.delete(pk);
     }
     sync('синхр. ✓');
@@ -88,6 +103,11 @@ async function flush() {
 function setVal(k, id, v) {
   (S[k] ||= {})[id] = v;
   queue(k, id, v);
+}
+
+function setTime(k, id, seconds) {
+  (TM[k] ||= {})[id] = seconds;
+  queue(k, id, seconds, 't');
 }
 
 addEventListener('beforeunload', (e) => {
@@ -123,6 +143,13 @@ function rowHTML(t, i) {
       + `<button class="btn" data-a="treset" data-id="${id}" aria-label="Обнулити таймер">↺</button>`
       + `<button class="btn main" data-a="timer" data-id="${id}" aria-label="${on ? 'Пауза' : 'Старт'}">${on ? UI.pause : UI.play}</button>`;
   }
+  if (t.kind !== 'timer') {
+    const on = isRunning(t);
+    const sec = spent(cur, t);
+    ctr = `<span class="tt ${on ? 'on' : ''}" id="tt-${id}">${on || sec >= 1 ? fmtT(sec) : ''}</span>`
+      + `<button class="btn play ${on ? 'on' : ''}" data-a="timer" data-id="${id}" aria-pressed="${on}" aria-label="${on ? 'Зупинити облік часу' : 'Почати облік часу'}" title="${on ? 'Пауза' : 'Засікти час'}">${on ? UI.pause : UI.play}</button>`
+      + ctr;
+  }
   const hint = esc(t.hint) + (t.opt ? `${t.hint ? ' · ' : ''}<em>опц.</em>` : '');
   return `<div class="row ${done ? 'done' : ''} ${t.opt ? 'opt' : ''}" data-i="${i}" id="c-${id}" style="--c:${t.c}">`
     + `<span class="key">${i < 9 ? i + 1 : ''}</span>`
@@ -137,8 +164,8 @@ function render() {
   $('sub').textContent = `${doneCount(cur)}/${REQ.length} ЗАКРИТО`;
   $('stage').classList.toggle('win', p >= 1);
   $('mood').textContent = p >= 1 ? '// день закрито' : '';
-  const timerMin = Math.floor(T.filter((t) => t.kind === 'timer').reduce((a, t) => a + live(cur, t), 0) / 60);
-  $('bonus').textContent = timerMin ? `dev ${timerMin}хв` : '';
+  const tracked = T.reduce((a, t) => a + spent(cur, t), 0);
+  $('bonus').textContent = tracked >= 60 ? `у роботі ${fmtH(tracked)}` : '';
 
   const today = TODAY();
   $('dname').textContent = cur === today ? 'сьогодні' : cur === shift(today, -1) ? 'вчора' : dayLabel(cur, { weekday: 'long' });
@@ -160,7 +187,7 @@ function renderHistory() {
     const p = pct(k);
     sum += p;
     if (p >= 1) closed++;
-    dev += T.filter((t) => t.kind === 'timer').reduce((a, t) => a + val(k, t.id), 0);
+    dev += T.reduce((a, t) => a + (t.kind === 'timer' ? val(k, t.id) : tsec(k, t.id)), 0);
     const lab = `${dayLabel(k, { day: 'numeric', month: 'short' })} · ${Math.round(p * 100)}%`;
     cells += `<button class="day ${p >= 1 ? 'full' : p > 0 ? 'part' : ''} ${k === today ? 'today' : ''} ${k === cur ? 'sel' : ''}"`
       + ` data-k="${k}" aria-label="${lab}" title="${lab}"><b style="height:${Math.max(p * 100, 3)}%"></b></button>`;
@@ -207,7 +234,10 @@ function stopRun() {
   if (!run) return;
   const { k, id, t0 } = run;
   run = null;
-  setVal(k, id, Math.round(val(k, id) + (Date.now() - t0) / 1000));
+  const add = (Date.now() - t0) / 1000;
+  const t = T.find((x) => x.id === id);
+  if (t && t.kind !== 'timer') setTime(k, id, Math.round(tsec(k, id) + add));
+  else setVal(k, id, Math.round(val(k, id) + add));
 }
 
 function act(a, id) {
@@ -219,8 +249,12 @@ function act(a, id) {
   else if (a === 'dec') setVal(cur, id, Math.max(0, val(cur, id) - 1));
   else if (a === 'tog') setVal(cur, id, val(cur, id) >= 1 ? 0 : 1);
   else if (a === 'timer') {
-    if (run && run.k === cur && run.id === id) stopRun();
-    else { if (run) stopRun(); run = { k: cur, id, t0: Date.now(), notified: before.v >= t.target }; }
+    if (run && run.k === cur && run.id === id) { stopRun(); chime(false); }
+    else {
+      if (run) stopRun();
+      run = { k: cur, id, t0: Date.now(), notified: before.v >= t.target };
+      chime(true);
+    }
   } else if (a === 'treset') {
     if (run && run.k === cur && run.id === id) run = null;
     setVal(cur, id, 0);
@@ -253,15 +287,18 @@ async function resetDay() {
   btn.textContent = 'скинути';
   const day = cur;
   if (run && run.k === day) run = null;
-  for (const pk of [...pending.keys()]) if (pk.startsWith(`${day}|`)) pending.delete(pk);
+  for (const pk of [...pending.keys()]) if (pk.split('|')[1] === day) pending.delete(pk);
   const backup = S[day];
+  const backupTime = TM[day];
   delete S[day];
+  delete TM[day];
   render();
   try {
     await api('DELETE', `/api/days/${day}`);
     toast('день скинуто');
   } catch {
     S[day] = backup;
+    if (backupTime) TM[day] = backupTime;
     render();
     toast('не вдалося скинути');
   }
@@ -318,6 +355,8 @@ async function load() {
   const today = TODAY();
   const days = await api('GET', `/api/days?start=${shift(today, -400)}&end=${today}`);
   S = days && typeof days === 'object' ? days : {};
+  const time = await api('GET', `/api/days/time?start=${shift(today, -400)}&end=${today}`);
+  TM = time && typeof time === 'object' ? time : {};
 
   if (!reactor) reactor = createReactor($('stage'), $('gl'), T, () => hover);
   if (!todos) {
@@ -364,35 +403,51 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-// timer tick: update only the running row, checkpoint to the server every 30 s
+// timer tick: update only the running row, tick-tock, checkpoint to the server every 30 s
 let ticks = 0;
 setInterval(() => {
   if (!run) return;
   const t = T.find((x) => x.id === run.id);
   if (!t) { run = null; return; }
-  const v = live(run.k, t);
+  ticks++;
+  tick(ticks);
+  const sec = spent(run.k, t);
   if (run.k === cur) {
-    const el = document.getElementById(`t-${t.id}`);
-    if (el) el.textContent = fmtT(v);
-    const sg = document.getElementById(`s-${t.id}`);
-    if (sg) {
-      const on = Math.floor(Math.min(v, t.target) / (t.target / 12));
-      [...sg.children].forEach((x, j) => { x.className = j < on ? 'on' : ''; });
+    const el = document.getElementById(t.kind === 'timer' ? `t-${t.id}` : `tt-${t.id}`);
+    if (el) el.textContent = fmtT(sec);
+    if (t.kind === 'timer') {
+      const sg = document.getElementById(`s-${t.id}`);
+      if (sg) {
+        const on = Math.floor(Math.min(sec, t.target) / (t.target / 12));
+        [...sg.children].forEach((x, j) => { x.className = j < on ? 'on' : ''; });
+      }
+      reactor?.update(T.map((x) => frac(x, tv(cur, x))), pct(cur));
     }
-    reactor?.update(T.map((x) => frac(x, tv(cur, x))), pct(cur));
+    const total = T.reduce((acc, x) => acc + spent(cur, x), 0);
+    $('bonus').textContent = total >= 60 ? `у роботі ${fmtH(total)}` : '';
   }
-  if (v >= t.target && !run.notified) {
+  if (t.kind === 'timer' && sec >= t.target && !run.notified) {
     run.notified = true;
     toast(`${t.name.toLowerCase()} ✓`);
     reactor?.burst(T.indexOf(t), false);
     document.getElementById(`c-${t.id}`)?.classList.add('done');
   }
-  if (++ticks % 30 === 0) {
-    const { id, notified } = run;
-    const k = run.k;
+  if (ticks % 30 === 0) {
+    const { k, id, notified } = run;
     stopRun();
     run = { k, id, t0: Date.now(), notified };
   }
 }, 1000);
+
+/* ---------- sound ---------- */
+function renderMute() {
+  const muted = isMuted();
+  $('muteBtn').setAttribute('aria-pressed', String(muted));
+  $('muteBtn').setAttribute('aria-label', muted ? 'Увімкнути звук' : 'Вимкнути звук');
+  $('muteBtn').title = muted ? 'Звук вимкнено' : 'Звук увімкнено';
+  $('muteBtn').innerHTML = muted ? UI.soundOff : UI.soundOn;
+}
+$('muteBtn').addEventListener('click', () => { setMuted(!isMuted()); renderMute(); });
+renderMute();
 
 boot();
