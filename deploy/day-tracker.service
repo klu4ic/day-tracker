@@ -1,0 +1,26 @@
+# /etc/systemd/system/day-tracker.service
+# Adjust User and paths if the project lives elsewhere.
+[Unit]
+Description=Day Tracker (FastAPI)
+After=network.target
+
+[Service]
+User=www-data
+Group=www-data
+WorkingDirectory=/opt/day-tracker/backend
+EnvironmentFile=/opt/day-tracker/backend/.env
+ExecStart=/opt/day-tracker/backend/.venv/bin/uvicorn app.main:app \
+    --host 127.0.0.1 --port 8010 \
+    --proxy-headers --forwarded-allow-ips=127.0.0.1
+Restart=always
+RestartSec=3
+
+# hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/day-tracker/backend/data
+
+[Install]
+WantedBy=multi-user.target

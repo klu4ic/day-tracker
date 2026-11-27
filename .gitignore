@@ -1,0 +1,19 @@
+# python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# local config & data
+backend/.env
+backend/data/
+*.db
+*.db-wal
+*.db-shm
+
+# os / editors
+.DS_Store
+.idea/
+.vscode/
