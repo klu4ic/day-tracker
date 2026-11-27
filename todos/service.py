@@ -1,0 +1,118 @@
+"""One-off todos: add, finish, postpone, and automatic carry-over of unfinished ones.
+
+Rules are described in BUSINESS_RULES.md ("Разові справи").
+"""
+import datetime
+from typing import List, Optional
+
+import models
+from todos import repository
+
+MAX_TITLE = 200
+MAX_DAYS_AHEAD = 366
+
+
+class TodoError(ValueError):
+    pass
+
+
+class TodoNotFound(TodoError):
+    pass
+
+
+def _clean_title(title) -> str:
+    text = " ".join(str(title or "").split())
+    if not text:
+        raise TodoError("Опиши справу")
+    if len(text) > MAX_TITLE:
+        raise TodoError(f"Не довше {MAX_TITLE} символів")
+    return text
+
+
+def _check_planned_day(day: datetime.date, today: datetime.date) -> None:
+    if day < today:
+        raise TodoError("Справу можна планувати на сьогодні або пізніше")
+    if day > today + datetime.timedelta(days=MAX_DAYS_AHEAD):
+        raise TodoError("Задалеко наперед")
+
+
+def _get(db, owner_id: str, todo_id: int) -> models.Todo:
+    todo = repository.get(db, owner_id, todo_id)
+    if todo is None:
+        raise TodoNotFound("Справу не знайдено")
+    return todo
+
+
+def carry_over(db, owner_id: str, today: datetime.date) -> int:
+    """Unfinished todos from earlier days move to today, appended after today's own items."""
+    stale = repository.open_before(db, owner_id, today)
+    if not stale:
+        return 0
+    position = repository.max_position(db, owner_id, today)
+    for todo in stale:
+        position += 1
+        todo.day = today
+        todo.position = position
+        todo.carry_count = (todo.carry_count or 0) + 1
+    db.commit()
+    return len(stale)
+
+
+def list_for_day(db, owner_id: str, day: datetime.date, today: datetime.date) -> List[models.Todo]:
+    if day >= today:
+        carry_over(db, owner_id, today)
+    return repository.for_day(db, owner_id, day)
+
+
+def add(db, owner_id: str, title, day: datetime.date, today: datetime.date) -> models.Todo:
+    _check_planned_day(day, today)
+    todo = models.Todo(
+        owner_id=owner_id,
+        title=_clean_title(title),
+        day=day,
+        original_day=day,
+        carry_count=0,
+        position=repository.max_position(db, owner_id, day) + 1,
+    )
+    db.add(todo)
+    db.commit()
+    return todo
+
+
+def update(db, owner_id: str, todo_id: int, now: datetime.datetime,
+           title: Optional[str] = None, done: Optional[bool] = None) -> models.Todo:
+    todo = _get(db, owner_id, todo_id)
+    if title is not None:
+        todo.title = _clean_title(title)
+    if done is not None:
+        todo.done_at = (todo.done_at or now) if done else None
+    db.commit()
+    return todo
+
+
+def postpone(db, owner_id: str, todo_id: int, today: datetime.date) -> models.Todo:
+    """Move to the day after its current one (never into the past). Done todos stay put."""
+    todo = _get(db, owner_id, todo_id)
+    if todo.done_at is not None:
+        raise TodoError("Виконану справу не переносять")
+    target = max(todo.day, today) + datetime.timedelta(days=1)
+    _check_planned_day(target, today)
+    todo.day = target
+    todo.carry_count = (todo.carry_count or 0) + 1
+    todo.position = repository.max_position(db, owner_id, target) + 1
+    db.commit()
+    return todo
+
+
+def delete(db, owner_id: str, todo_id: int) -> None:
+    db.delete(_get(db, owner_id, todo_id))
+    db.commit()
+
+
+def reorder(db, owner_id: str, day: datetime.date, ids: List[int]) -> List[models.Todo]:
+    items = {todo.id: todo for todo in repository.for_day(db, owner_id, day)}
+    for position, todo_id in enumerate(ids):
+        if todo_id in items:
+            items[todo_id].position = position
+    db.commit()
+    return repository.for_day(db, owner_id, day)

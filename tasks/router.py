@@ -13,8 +13,8 @@ from web.payloads import payload_dict
 
 
 class TaskPayload(BaseModel):
-    key: str
     name: str
+    key: Optional[str] = None
     kind: str
     target: int
     hint: str = ""

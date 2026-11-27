@@ -19,6 +19,10 @@ REQUIRED_ROUTES = {
     "/api/days/{day}/{task_key}",
     "/api/days/{day}",
     "/api/days/import",
+    "/api/todos",
+    "/api/todos/{todo_id}",
+    "/api/todos/{todo_id}/postpone",
+    "/api/todos/order",
 }
 
 

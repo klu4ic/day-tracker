@@ -86,9 +86,18 @@ def list_tasks(db, owner_id: str) -> List[models.Task]:
     return repository.active(db, owner_id)
 
 
-def create_task(db, owner_id: str, *, key: str, name: str, kind: str, target, hint: str = "",
+def _free_key(db, owner_id: str) -> str:
+    n = 1
+    while repository.by_key(db, owner_id, f"c{n}") is not None:
+        n += 1
+    return f"c{n}"
+
+
+def create_task(db, owner_id: str, *, name: str, kind: str, target, key: Optional[str] = None, hint: str = "",
                 optional: bool = False, color: str = "#ff2bd6", icon: str = "dot") -> models.Task:
-    if not KEY_RE.match(key or ""):
+    """`key` is generated (c1, c2, ...) when not given, so the UI only asks for a name."""
+    key = key or _free_key(db, owner_id)
+    if not KEY_RE.match(key):
         raise TaskError("Ключ: лише a-z, 0-9, _ і -, до 32 символів")
     if kind not in KINDS:
         raise TaskError("Тип задачі: count, check або timer")

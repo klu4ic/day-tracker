@@ -1,5 +1,7 @@
 import { api, ROOT } from './api.js';
 import { createReactor } from './reactor.js';
+import { createTodos } from './todos.js';
+import { createPlanEditor } from './plan.js';
 
 const ICONS = {
   plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/></svg>',
@@ -37,6 +39,8 @@ let cur = TODAY();
 let run = null;      // running timer: { k, id, t0, notified }
 let reactor = null;
 let hover = -1;
+let todos = null;
+let todosDay = null;
 
 const val = (k, id) => Math.max(0, Number(S[k]?.[id]) || 0);
 const frac = (t, v) => Math.min(v / t.target, 1);
@@ -139,6 +143,7 @@ function render() {
   const today = TODAY();
   $('dname').textContent = cur === today ? 'сьогодні' : cur === shift(today, -1) ? 'вчора' : dayLabel(cur, { weekday: 'long' });
   const d = fromKey(cur);
+  if (todos && todosDay !== cur) { todosDay = cur; todos.load(cur); }
   $('ddate').textContent = `${dayLabel(cur, { weekday: 'short' }).toUpperCase()} ${pad(d.getDate())}.${pad(d.getMonth() + 1)}`;
   $('next').disabled = cur >= today;
   $('next').style.opacity = cur >= today ? 0.35 : 1;
@@ -315,6 +320,12 @@ async function load() {
   S = days && typeof days === 'object' ? days : {};
 
   if (!reactor) reactor = createReactor($('stage'), $('gl'), T, () => hover);
+  if (!todos) {
+    todos = createTodos({
+      list: $('todos'), form: $('todoForm'), input: $('todoInput'), counter: $('todoCount'),
+      note: $('todoNote'), toast, today: TODAY,
+    });
+  }
   document.body.classList.remove('loading');
   sync('синхр. ✓');
   render();
@@ -339,9 +350,13 @@ $('prev').addEventListener('click', () => { cur = shift(cur, -1); render(); });
 $('next').addEventListener('click', () => { if (cur < TODAY()) { cur = shift(cur, 1); render(); } });
 $('reset').addEventListener('click', resetDay);
 $('logout').addEventListener('click', logout);
+createPlanEditor({
+  dialog: $('planDlg'), list: $('planList'), form: $('planAdd'), error: $('planErr'),
+  openButton: $('planBtn'), closeButton: $('planClose'), toast,
+});
 
 document.addEventListener('keydown', (e) => {
-  if (e.target.closest('input,textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.target.closest('input,textarea,select,dialog') || $('planDlg').open || e.metaKey || e.ctrlKey || e.altKey) return;
   const n = Number(e.code.startsWith('Digit') ? e.code.slice(5) : e.key);
   if (n >= 1 && n <= Math.min(9, T.length)) {
     const t = T[n - 1];

@@ -38,21 +38,23 @@ FastAPI app.py :8094
 | `integrations/supabase_auth.py` | Supabase Auth HTTP client (verify user, refresh session) |
 | `tasks/` | Daily task definitions: defaults, validation, create/update/archive/reorder |
 | `progress/` | Day values, reset, import from the browser, progress and streak rules |
+| `todos/` | One-off todos per day: add, finish, edit, postpone, automatic carry-over of unfinished ones |
 | `dashboard/` | The tracker page |
 | `web/` | Shared template setup and helpers |
-| `templates/`, `static/` | Jinja pages, CSS and ES-module scripts (Three.js reactor) |
+| `templates/`, `static/` | Jinja pages, CSS and ES-module scripts: `tracker.js` (plan and day), `todos.js`, `plan.js` (plan editor), `reactor.js` (Three.js) |
 | `migrations/` | Alembic environment, revisions and schema check |
 | `tests/` | Unit, API, migration and startup smoke tests |
 | `extra/` | systemd unit and nginx example |
 
 ## Dependency direction
 
-Routers call services. Services use repositories, models and pure helpers. `progress` may read `tasks` (task keys and targets); `tasks` never imports `progress`. Integrations do not depend on routers. Nothing imports `app.py`.
+Routers call services. Services use repositories, models and pure helpers. `progress` may read `tasks` (task keys and targets); `tasks` never imports `progress`. `todos` is independent of both. Integrations do not depend on routers. Nothing imports `app.py`.
 
 ## Data model
 
 - `tasks`: one row per task of a user (`owner_id` = Supabase user id). `key` is unique per user and immutable; tasks are archived, never deleted.
 - `day_entries`: the value of one task on one day (`task_id + day` unique). Count tasks store pieces, check tasks 0/1, timer tasks seconds.
+- `todos`: one-off items. `day` is the day an item is currently planned for, `original_day` the first one, `carry_count` how many times it moved. Carry-over happens lazily when today's list is requested, so no scheduler is needed.
 
 Every query is scoped by `owner_id`, so several allowed accounts never see each other's data.
 
@@ -62,7 +64,8 @@ The login page signs in against Supabase directly (email + password), then posts
 
 ## Database lifecycle
 
-- Revisions live in `migrations/versions/`. Current head: `20261127_01` (tasks, day_entries).
+- Revisions live in `migrations/versions/`. Current head: `20261127_02`.
+- `20261127_01` creates `tasks` and `day_entries`; `20261127_02` adds `todos`.
 - Deployment runs `alembic upgrade head` explicitly; startup verifies the revision and refuses to start otherwise.
 
 ## Testing strategy

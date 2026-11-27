@@ -1,0 +1,39 @@
+import datetime
+from typing import List, Optional
+
+from sqlalchemy import func
+
+import models
+
+
+def for_day(db, owner_id: str, day: datetime.date) -> List[models.Todo]:
+    """Open items first, then done ones, each in their own order."""
+    return (
+        db.query(models.Todo)
+        .filter(models.Todo.owner_id == owner_id, models.Todo.day == day)
+        .order_by(models.Todo.done_at.isnot(None), models.Todo.position, models.Todo.id)
+        .all()
+    )
+
+
+def open_before(db, owner_id: str, day: datetime.date) -> List[models.Todo]:
+    return (
+        db.query(models.Todo)
+        .filter(models.Todo.owner_id == owner_id, models.Todo.day < day, models.Todo.done_at.is_(None))
+        .order_by(models.Todo.day, models.Todo.position, models.Todo.id)
+        .all()
+    )
+
+
+def get(db, owner_id: str, todo_id: int) -> Optional[models.Todo]:
+    return db.query(models.Todo).filter(models.Todo.owner_id == owner_id, models.Todo.id == todo_id).first()
+
+
+def max_position(db, owner_id: str, day: datetime.date) -> int:
+    value = (
+        db.query(func.max(models.Todo.position))
+        .filter(models.Todo.owner_id == owner_id, models.Todo.day == day)
+        .scalar()
+    )
+    return int(value if value is not None else -1)
+

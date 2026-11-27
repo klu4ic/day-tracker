@@ -21,6 +21,7 @@
     <div class="d"><span id="ddate"></span><small id="dname">сьогодні</small></div>
     <button id="next" type="button" aria-label="Наступний день">›</button>
   </nav>
+  <button class="logout" id="planBtn" type="button">план</button>
   <button class="logout" id="logout" type="button">вийти</button>
 </header>
 
@@ -35,6 +36,14 @@
     <section>
       <div class="bar-h"><h2>На сьогодні</h2><button class="ghost" id="reset" type="button">скинути</button></div>
       <div id="list"></div>
+
+      <div class="bar-h todo-h"><h2>Справи</h2><span class="mono todo-count" id="todoCount"></span></div>
+      <form class="todo-add" id="todoForm" autocomplete="off">
+        <input id="todoInput" maxlength="200" placeholder="разова справа на цей день…" aria-label="Нова справа">
+        <button class="btn main" type="submit" aria-label="Додати справу">+</button>
+      </form>
+      <p class="todo-empty" id="todoNote" hidden>У цей день разових справ не було.</p>
+      <div id="todos"></div>
     </section>
   </div>
 
@@ -51,6 +60,24 @@
     </div>
   </section>
 </main>
+
+<dialog class="plan" id="planDlg" aria-labelledby="planTitle">
+  <div class="bar-h"><h2 id="planTitle">Щоденний план</h2><button class="ghost" id="planClose" type="button">готово</button></div>
+  <p class="plan-note">Ці задачі зʼявляються щодня. Зміни зберігаються одразу; прибрана задача зникає з плану, а її історія лишається.</p>
+  <div id="planList"></div>
+  <form class="plan-add" id="planAdd" autocomplete="off">
+    <input name="name" maxlength="80" placeholder="нова щоденна задача" aria-label="Назва нової задачі">
+    <select name="kind" aria-label="Тип">
+      <option value="count">лічильник</option>
+      <option value="check">галочка</option>
+      <option value="timer">таймер</option>
+    </select>
+    <label class="tgt"><input name="target" type="number" min="1" value="2" aria-label="Ціль"> <span class="unit">шт</span></label>
+    <label class="chk"><input name="optional" type="checkbox"> опціональна</label>
+    <button class="btn main" type="submit">додати</button>
+  </form>
+  <p class="err" id="planErr" role="alert"></p>
+</dialog>
 
 <div class="toast" id="toast" role="status"></div>
 </body>

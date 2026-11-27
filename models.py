@@ -45,3 +45,20 @@ class DayEntry(Base):
     day = Column(Date, nullable=False)
     value = Column(Integer, nullable=False, default=0)
     updated_at = Column(DateTime, nullable=False, default=utcnow, onupdate=utcnow)
+
+
+class Todo(Base):
+    """A one-off task planned for a day. Unfinished ones move forward instead of being lost."""
+
+    __tablename__ = "todos"
+    __table_args__ = (Index("ix_todos_owner_day", "owner_id", "day"),)
+
+    id = Column(Integer, primary_key=True)
+    owner_id = Column(String(64), nullable=False)
+    title = Column(String(200), nullable=False)
+    day = Column(Date, nullable=False)  # the day it is currently planned for
+    original_day = Column(Date, nullable=False)  # the day it was first planned for
+    carry_count = Column(Integer, nullable=False, default=0)
+    position = Column(Integer, nullable=False, default=0)
+    done_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, nullable=False, default=utcnow)

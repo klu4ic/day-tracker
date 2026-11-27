@@ -1,0 +1,173 @@
+/**
+ * One-off todos for the selected day: add, tick off, edit, postpone to tomorrow, delete.
+ * Unfinished todos from earlier days are moved to today by the server when today is listed.
+ */
+import { api } from './api.js';
+
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const short = (iso) => { const [, m, d] = iso.split('-'); return `${d}.${m}`; };
+
+const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+
+export function createTodos({ list, form, input, counter, note, toast, today }) {
+  let day = today();
+  let items = [];
+  let loading = 0;
+  let editing = null;
+  let carriedShown = false;
+
+  const editable = () => day >= today();
+
+  function render() {
+    const done = items.filter((t) => t.done).length;
+    counter.textContent = items.length ? `${done}/${items.length}` : '';
+    form.hidden = !editable();
+    note.hidden = editable() || items.length > 0;
+    if (!items.length) {
+      list.innerHTML = editable() ? '<p class="todo-empty">Поки порожньо. Додай справу, яку треба зробити саме сьогодні.</p>' : '';
+      return;
+    }
+    list.innerHTML = items.map((t) => {
+      const carried = t.carry_count > 0
+        ? `<span class="carried" title="Вперше заплановано на ${short(t.original_day)}">↻ ${t.carry_count > 1 ? `×${t.carry_count} · ` : ''}з ${short(t.original_day)}</span>`
+        : '';
+      const title = editing === t.id
+        ? `<input class="todo-edit" data-id="${t.id}" value="${esc(t.title)}" maxlength="200" aria-label="Текст справи">`
+        : `<span class="todo-title" data-a="edit" data-id="${t.id}">${esc(t.title)}</span>`;
+      const later = !t.done && editable()
+        ? `<button class="tbtn" type="button" data-a="later" data-id="${t.id}" title="Перенести на завтра">на завтра →</button>`
+        : '';
+      return `<div class="todo ${t.done ? 'done' : ''}">`
+        + `<button class="tick" type="button" data-a="tick" data-id="${t.id}" aria-pressed="${t.done}" aria-label="${t.done ? 'Позначити невиконаною' : 'Виконано'}">${t.done ? CHECK : ''}</button>`
+        + `<div class="todo-body">${title}${carried}</div>`
+        + `${later}<button class="tbtn x" type="button" data-a="del" data-id="${t.id}" aria-label="Видалити">✕</button></div>`;
+    }).join('');
+    const field = list.querySelector('.todo-edit');
+    if (field) { field.focus(); field.setSelectionRange(field.value.length, field.value.length); }
+  }
+
+  async function load(nextDay) {
+    day = nextDay;
+    const ticket = ++loading;
+    try {
+      const data = await api('GET', `/api/todos?day=${day}`);
+      if (ticket !== loading) return;
+      items = data;
+      const moved = day === today() ? items.filter((t) => !t.done && t.original_day < day).length : 0;
+      if (moved && !carriedShown) {
+        carriedShown = true;
+        toast(`з минулих днів перенесено справ: ${moved}`);
+      }
+    } catch (e) {
+      if (ticket === loading) { items = []; toast(e.message); }
+    }
+    render();
+  }
+
+  async function add(title) {
+    const t = await api('POST', '/api/todos', { title, day });
+    items = [...items.filter((x) => !x.done), t, ...items.filter((x) => x.done)];
+    render();
+  }
+
+  async function patch(id, changes) {
+    const before = items.map((t) => ({ ...t }));
+    items = items.map((t) => (t.id === id ? { ...t, ...changes } : t));
+    render();
+    try {
+      const saved = await api('PATCH', `/api/todos/${id}`, changes);
+      items = items.map((t) => (t.id === id ? saved : t));
+      items.sort((a, b) => Number(a.done) - Number(b.done));
+      render();
+    } catch (e) {
+      items = before;
+      render();
+      toast(e.message);
+    }
+  }
+
+  async function postpone(id) {
+    const before = items;
+    items = items.filter((t) => t.id !== id);
+    render();
+    try {
+      await api('POST', `/api/todos/${id}/postpone`);
+      toast('перенесено на завтра');
+    } catch (e) {
+      items = before;
+      render();
+      toast(e.message);
+    }
+  }
+
+  let armedDelete = null;
+  async function remove(id, button) {
+    if (armedDelete !== id) {
+      armedDelete = id;
+      button.textContent = 'точно?';
+      setTimeout(() => { if (armedDelete === id) { armedDelete = null; render(); } }, 2500);
+      return;
+    }
+    armedDelete = null;
+    const before = items;
+    items = items.filter((t) => t.id !== id);
+    render();
+    try {
+      await api('DELETE', `/api/todos/${id}`);
+    } catch (e) {
+      items = before;
+      render();
+      toast(e.message);
+    }
+  }
+
+  function finishEdit(field, save) {
+    const id = Number(field.dataset.id);
+    const title = field.value.trim();
+    editing = null;
+    const t = items.find((x) => x.id === id);
+    if (save && t && title && title !== t.title) patch(id, { title });
+    else render();
+  }
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const title = input.value.trim();
+    if (!title) return;
+    input.disabled = true;
+    try {
+      await add(title);
+      input.value = '';
+    } catch (err) {
+      toast(err.message);
+    } finally {
+      input.disabled = false;
+      input.focus();
+    }
+  });
+
+  list.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-a]');
+    if (!b) return;
+    const id = Number(b.dataset.id);
+    const t = items.find((x) => x.id === id);
+    if (!t) return;
+    if (b.dataset.a === 'tick') patch(id, { done: !t.done });
+    else if (b.dataset.a === 'later') postpone(id);
+    else if (b.dataset.a === 'del') remove(id, b);
+    else if (b.dataset.a === 'edit' && !t.done) { editing = id; render(); }
+  });
+  list.addEventListener('keydown', (e) => {
+    if (!e.target.classList.contains('todo-edit')) return;
+    if (e.key === 'Enter') finishEdit(e.target, true);
+    if (e.key === 'Escape') finishEdit(e.target, false);
+  });
+  list.addEventListener('focusout', (e) => {
+    if (e.target.classList.contains('todo-edit')) finishEdit(e.target, true);
+  });
+
+  return {
+    load,
+    reloadIfToday() { if (day === today()) load(day); },
+  };
+}

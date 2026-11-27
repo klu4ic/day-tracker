@@ -43,6 +43,26 @@ class TrackerApiTest(unittest.TestCase):
         self.assertEqual(self.api.post('/api/tasks', json=dup).status_code, 409)
         self.assertEqual(self.api.patch('/api/tasks/9999', json={'name': 'x'}).status_code, 404)
 
+    def test_custom_plan_task_gets_generated_key(self):
+        self.api.get('/api/tasks')
+        r = self.api.post('/api/tasks', json={'name': 'Пост в інсту', 'kind': 'check', 'target': 1})
+        self.assertEqual(r.status_code, 201)
+        self.assertEqual(r.json()['key'], 'c1')
+        self.assertEqual(self.api.put(f'/api/days/{TODAY}/c1', json={'value': 1}).status_code, 200)
+
+    def test_todos_round_trip(self):
+        todo = self.api.post('/api/todos', json={'title': 'Відправити рахунок'}).json()
+        self.assertEqual(todo['day'], TODAY.isoformat())
+        self.assertEqual(self.api.patch(f"/api/todos/{todo['id']}", json={'done': True}).json()['done'], True)
+        self.assertEqual(self.api.post(f"/api/todos/{todo['id']}/postpone").status_code, 422)
+        other = self.api.post('/api/todos', json={'title': 'Потім'}).json()
+        moved = self.api.post(f"/api/todos/{other['id']}/postpone").json()
+        self.assertEqual(moved['carry_count'], 1)
+        self.assertEqual([t['title'] for t in self.api.get('/api/todos').json()], ['Відправити рахунок'])
+        self.assertEqual(self.api.get(f"/api/todos?day={moved['day']}").json()[0]['title'], 'Потім')
+        self.assertEqual(self.api.delete(f"/api/todos/{other['id']}").status_code, 204)
+        self.assertEqual(self.api.post('/api/todos', json={'title': ' '}).status_code, 422)
+
     def test_import(self):
         self.api.get('/api/tasks')
         r = self.api.post('/api/days/import', json={'days': {TODAY.isoformat(): {'new': 1, 'x': 1}}})

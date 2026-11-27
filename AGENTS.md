@@ -15,7 +15,7 @@ Read `ARCHITECTURE.md` for system boundaries and `BUSINESS_RULES.md` for current
 ## Architecture rules
 
 - Keep `app.py` as the composition root: create the FastAPI application, wire dependencies, and include routers there. No business logic or SQL in it.
-- Put features in domain packages (`tasks/`, `progress/`, `dashboard/`).
+- Put features in domain packages (`tasks/`, `progress/`, `todos/`, `dashboard/`).
 - Keep HTTP parsing, HTTP errors and template responses in `router.py`.
 - Put business rules and use-case logic in `service.py`. Services raise domain errors; routers map them to HTTP codes.
 - Put reusable SQLAlchemy queries in `repository.py`.

@@ -99,3 +99,55 @@ button:focus-visible{outline:2px solid var(--sig);outline-offset:2px}
 .gate .note{margin:-6px 0 0;color:var(--mute);font-size:14px}
 .gate code{font:500 13px "JetBrains Mono"}
 .gate a.btn{text-decoration:none}
+
+/* one-off todos */
+.todo-h{margin-top:30px}
+.todo-count{color:var(--mute);font-size:14px}
+.todo-add{display:flex;gap:8px;margin:14px 0 6px}
+.todo-add[hidden]{display:none}
+.todo-add input{flex:1;font:16px Inter,sans-serif;color:var(--ink);background:rgba(140,120,255,.08);border:1px solid var(--line);padding:10px 14px;min-height:44px}
+.todo-add input:focus{outline:none;border-color:var(--ice);box-shadow:0 0 0 1px var(--ice),0 0 16px rgba(255,43,214,.3)}
+.todo-add .btn.main{--c:var(--ice)}
+.todo-empty{color:var(--mute);font-size:14px;margin:10px 0}
+.todo{display:grid;grid-template-columns:34px minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.tick{width:30px;height:30px;display:grid;place-items:center;border:1px solid rgba(41,231,255,.6);color:#090418;box-shadow:inset 0 0 8px rgba(41,231,255,.15)}
+.tick svg{width:16px;height:16px}
+.todo.done .tick{background:var(--sig);border-color:var(--sig);box-shadow:0 0 12px rgba(41,231,255,.6)}
+.todo-body{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
+.todo-title{font-weight:500;cursor:text;overflow-wrap:anywhere}
+.todo.done .todo-title{color:var(--mute);text-decoration:line-through;text-decoration-color:rgba(41,231,255,.6);cursor:default}
+.todo-edit{flex:1;font:inherit;font-weight:500;color:var(--ink);background:rgba(140,120,255,.1);border:1px solid var(--ice);padding:4px 8px}
+.carried{font:500 12px "JetBrains Mono";color:#ffa63d;white-space:nowrap}
+.tbtn{min-height:36px;padding:0 10px;font:500 13px Inter,sans-serif;color:var(--mute);border:1px solid var(--line);white-space:nowrap}
+.tbtn:hover{color:var(--ink);border-color:var(--sig)}
+.tbtn.x:hover{border-color:#ff7aa8;color:#ff7aa8}
+@media(max-width:600px){.todo{grid-template-columns:34px minmax(0,1fr) auto}.todo .tbtn[data-a=later]{grid-column:2;justify-self:start}}
+
+/* plan editor */
+dialog.plan{width:min(760px,calc(100vw - 24px));max-height:calc(100vh - 40px);overflow:auto;padding:24px;color:var(--ink);background:#090c2a;border:1px solid var(--line);box-shadow:0 0 60px rgba(122,60,255,.35)}
+dialog.plan::backdrop{background:rgba(3,4,14,.75);backdrop-filter:blur(4px)}
+.plan-note{color:var(--mute);font-size:14px;margin:10px 0 6px}
+.prow{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:12px;align-items:start;padding:14px 0;border-bottom:1px solid var(--line);border-left:3px solid var(--c);padding-left:10px}
+.pmove{display:grid;gap:4px}
+.pmove button{width:32px;height:28px;border:1px solid var(--line);color:var(--mute)}
+.pmove button:disabled{opacity:.25}
+.pfields{display:grid;gap:6px}
+.pfields input,.plan-add input,.plan-add select{font:15px Inter,sans-serif;color:var(--ink);background:rgba(140,120,255,.08);border:1px solid var(--line);padding:8px 10px;min-height:40px}
+.pfields input:focus,.plan-add input:focus,.plan-add select:focus{outline:none;border-color:var(--ice)}
+.pname{font-weight:600!important}
+.phint{font-size:14px!important;color:var(--mute)!important}
+.pmeta{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;font-size:14px;color:var(--mute)}
+.pmeta input[type=number]{width:76px;min-height:34px;padding:4px 8px}
+.pkind{font:500 12px "JetBrains Mono";color:var(--c)}
+.chk{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.chk input{width:18px;height:18px;min-height:0;accent-color:var(--ice)}
+.swatches{display:inline-flex;gap:6px}
+.sw{width:22px;height:22px;background:var(--s);border:2px solid transparent;opacity:.55}
+.sw.on,.sw:hover{opacity:1;border-color:#fff;box-shadow:0 0 10px var(--s)}
+.plan-add{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:18px}
+.plan-add [name=name]{flex:1 1 220px}
+.plan-add .tgt{display:inline-flex;align-items:center;gap:6px;color:var(--mute);font-size:14px}
+.plan-add .tgt input{width:80px}
+.plan-add .btn.main{--c:var(--ice)}
+.plan .err{min-height:20px;color:#ff7aa8;font-size:14px;margin:10px 0 0}
+@media(max-width:600px){.prow{grid-template-columns:32px minmax(0,1fr)}.prow>.tbtn{grid-column:2;justify-self:start}}

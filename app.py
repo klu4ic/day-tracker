@@ -13,6 +13,7 @@ from auth_router import create_router as create_auth_router
 from dashboard.router import create_router as create_dashboard_router
 from progress.router import create_router as create_progress_router
 from tasks.router import create_router as create_tasks_router
+from todos.router import create_router as create_todos_router
 from web.templates import create_templates
 
 KYIV_TZ = ZoneInfo("Europe/Kyiv")
@@ -37,6 +38,7 @@ app.include_router(create_auth_router(templates))
 app.include_router(create_dashboard_router(router_services.DashboardServices(templates=templates)))
 app.include_router(create_tasks_router())
 app.include_router(create_progress_router(router_services.ProgressServices(now_local=_kyiv_now)))
+app.include_router(create_todos_router(router_services.TodosServices(now_local=_kyiv_now)))
 
 
 if __name__ == "__main__":
