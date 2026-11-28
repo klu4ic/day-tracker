@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="46%" r="72%">
+      <stop offset="0" stop-color="#2a1a86"/>
+      <stop offset="0.38" stop-color="#140d4a"/>
+      <stop offset="0.75" stop-color="#080a26"/>
+      <stop offset="1" stop-color="#04050f"/>
+    </radialGradient>
+    <radialGradient id="pinkGlow" cx="12%" cy="8%" r="55%">
+      <stop offset="0" stop-color="#ff2bd6" stop-opacity=".38"/>
+      <stop offset="1" stop-color="#ff2bd6" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="cyanGlow" cx="96%" cy="92%" r="55%">
+      <stop offset="0" stop-color="#29e7ff" stop-opacity=".28"/>
+      <stop offset="1" stop-color="#29e7ff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="core" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.28" stop-color="#ffe3fa"/>
+      <stop offset="0.55" stop-color="#ff5ce0"/>
+      <stop offset="0.8" stop-color="#b21fd0" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#7a3cff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#ff2bd6" stop-opacity=".55"/>
+      <stop offset="0.5" stop-color="#a13cff" stop-opacity=".2"/>
+      <stop offset="1" stop-color="#7a3cff" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="9" result="b1"/>
+      <feGaussianBlur in="SourceGraphic" stdDeviation="22" result="b2"/>
+      <feMerge><feMergeNode in="b2"/><feMergeNode in="b1"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="soft" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="5"/>
+    </filter>
+    <pattern id="scan" width="8" height="8" patternUnits="userSpaceOnUse">
+      <rect width="8" height="1.5" fill="#ffffff" opacity=".035"/>
+    </pattern>
+    <linearGradient id="rain" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7fe9ff" stop-opacity="0"/>
+      <stop offset="1" stop-color="#7fe9ff" stop-opacity=".55"/>
+    </linearGradient>
+  </defs>
+
+  <!-- night ground -->
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <rect width="1024" height="1024" fill="url(#pinkGlow)"/>
+  <rect width="1024" height="1024" fill="url(#cyanGlow)"/>
+
+  <!-- rain -->
+  <g stroke="url(#rain)" stroke-width="3" stroke-linecap="round" opacity=".7">
+    <line x1="120" y1="90" x2="120" y2="150"/>
+    <line x1="215" y1="760" x2="215" y2="830"/>
+    <line x1="842" y1="140" x2="842" y2="196"/>
+    <line x1="905" y1="560" x2="905" y2="630"/>
+    <line x1="70" y1="520" x2="70" y2="575"/>
+    <line x1="760" y1="860" x2="760" y2="925"/>
+    <line x1="330" y1="60" x2="330" y2="108"/>
+    <line x1="640" y1="40" x2="640" y2="92"/>
+  </g>
+
+  <!-- back halves of the orbits (behind the core) -->
+  <g fill="none" stroke-linecap="round" filter="url(#glow)">
+    <ellipse cx="512" cy="512" rx="372" ry="128" transform="rotate(-24 512 512)" stroke="#29e7ff" stroke-width="10" opacity=".35"/>
+    <ellipse cx="512" cy="512" rx="330" ry="112" transform="rotate(34 512 512)" stroke="#ff2bd6" stroke-width="10" opacity=".35"/>
+    <ellipse cx="512" cy="512" rx="400" ry="74" transform="rotate(4 512 512)" stroke="#a35cff" stroke-width="7" opacity=".3"/>
+  </g>
+
+  <!-- core -->
+  <circle cx="512" cy="512" r="300" fill="url(#halo)"/>
+  <g filter="url(#glow)">
+    <polygon points="512,388 619,450 619,574 512,636 405,574 405,450" fill="none" stroke="#ffd6f6" stroke-width="7" stroke-linejoin="round" opacity=".9"/>
+    <path d="M512 388 L512 512 M619 450 L512 512 M405 450 L512 512 M512 636 L512 512" stroke="#ffd6f6" stroke-width="4" opacity=".5"/>
+  </g>
+  <circle cx="512" cy="512" r="128" fill="url(#core)"/>
+  <circle cx="512" cy="512" r="46" fill="#ffffff" filter="url(#soft)"/>
+
+  <!-- front arcs of the orbits (over the core) -->
+  <g fill="none" stroke-linecap="round" filter="url(#glow)">
+    <path d="M 851.8 360.7 A 372 128 -24 0 1 172.2 663.3" stroke="#29e7ff" stroke-width="14"/>
+    <path d="M 785.6 696.5 A 330 112 34 0 1 238.4 327.5" stroke="#ff2bd6" stroke-width="14"/>
+    <path d="M 911.0 539.9 A 400 74 4 0 1 113.0 484.1" stroke="#a35cff" stroke-width="9"/>
+  </g>
+
+  <!-- satellites -->
+  <g filter="url(#glow)">
+    <circle cx="806" cy="471" r="24" fill="#e8fdff"/>
+    <circle cx="288" cy="465" r="24" fill="#ffe6fb"/>
+    <circle cx="644" cy="591" r="16" fill="#efe4ff"/>
+  </g>
+
+  <!-- HUD corner brackets -->
+  <g fill="none" stroke-width="12" stroke-linecap="square" filter="url(#glow)">
+    <path d="M 812 112 H 912 V 212" stroke="#29e7ff"/>
+    <path d="M 112 812 V 912 H 212" stroke="#29e7ff"/>
+    <path d="M 112 112 H 262" stroke="#ff2bd6"/>
+  </g>
+
+  <rect width="1024" height="1024" fill="url(#scan)"/>
+</svg>

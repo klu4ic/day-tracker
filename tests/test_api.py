@@ -99,6 +99,17 @@ class AccessTest(unittest.TestCase):
         self.assertEqual(api.get('/login').status_code, 200)
         self.assertEqual(api.get('/healthz').json(), {'status': 'ok'})
 
+    def test_home_screen_icon_is_public(self):
+        api = SignedInClient(self)
+        page = api.get('/').text
+        self.assertIn('apple-touch-icon', page)
+        self.assertIn('manifest.webmanifest', page)
+        api.client.cookies.clear()
+        self.assertEqual(api.get('/static/apple-touch-icon.png').status_code, 200)
+        manifest = api.get('/static/manifest.webmanifest')
+        self.assertEqual(manifest.status_code, 200)
+        self.assertEqual(manifest.json()['display'], 'standalone')
+
     def test_cross_origin_writes_are_rejected(self):
         api = SignedInClient(self)
         r = api.put(f'/api/days/{TODAY}/new', json={'value': 1}, headers={'Origin': 'https://evil.example'})

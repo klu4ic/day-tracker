@@ -1,4 +1,5 @@
 import datetime
+import mimetypes
 import os
 from zoneinfo import ZoneInfo
 
@@ -17,6 +18,8 @@ from todos.router import create_router as create_todos_router
 from web.templates import create_templates
 
 KYIV_TZ = ZoneInfo("Europe/Kyiv")
+# Not in every system mime table; browsers want this type for the home-screen app manifest.
+mimetypes.add_type("application/manifest+json", ".webmanifest")
 
 
 def _kyiv_now() -> datetime.datetime:

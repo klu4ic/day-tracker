@@ -174,3 +174,10 @@ dialog.plan::backdrop{background:rgba(3,4,14,.75);backdrop-filter:blur(4px)}
   .top .datenav{order:10}
   .logout{padding:0 4px}
 }
+
+/* home-screen app (iOS standalone): content runs under the status bar and the home indicator */
+.top{padding-top:max(14px,env(safe-area-inset-top))}
+@media(max-width:600px){.top{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}}
+.wrap{padding-bottom:calc(clamp(18px,3vw,36px) + env(safe-area-inset-bottom))}
+.toast{bottom:calc(24px + env(safe-area-inset-bottom))}
+.gate{padding-top:max(16px,env(safe-area-inset-top));padding-bottom:max(16px,env(safe-area-inset-bottom))}
