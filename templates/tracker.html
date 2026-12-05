@@ -46,12 +46,25 @@
       <div id="list"></div>
 
       <div class="bar-h todo-h"><h2>Справи</h2><span class="mono todo-count" id="todoCount"></span></div>
-      <form class="todo-add" id="todoForm" autocomplete="off">
-        <input id="todoInput" maxlength="200" placeholder="разова справа на цей день…" aria-label="Нова справа">
-        <button class="btn main" type="submit" aria-label="Додати справу">+</button>
-      </form>
       <p class="todo-empty" id="todoNote" hidden>У цей день разових справ не було.</p>
-      <div id="todos"></div>
+      <div id="todos">
+        <div class="todo-group" data-cat="work">
+          <div class="todo-sub"><h3>Робочі</h3><span class="mono todo-count" data-count></span></div>
+          <form class="todo-add" autocomplete="off">
+            <input maxlength="200" placeholder="робоча справа на цей день…" aria-label="Нова робоча справа">
+            <button class="btn main" type="submit" aria-label="Додати робочу справу">+</button>
+          </form>
+          <div class="todo-list"></div>
+        </div>
+        <div class="todo-group" data-cat="personal">
+          <div class="todo-sub"><h3>Особисті</h3><span class="mono todo-count" data-count></span></div>
+          <form class="todo-add" autocomplete="off">
+            <input maxlength="200" placeholder="особиста справа на цей день…" aria-label="Нова особиста справа">
+            <button class="btn main" type="submit" aria-label="Додати особисту справу">+</button>
+          </form>
+          <div class="todo-list"></div>
+        </div>
+      </div>
     </section>
   </div>
 

@@ -71,6 +71,14 @@ class TrackerApiTest(unittest.TestCase):
         self.assertEqual(self.api.delete(f"/api/todos/{other['id']}").status_code, 204)
         self.assertEqual(self.api.post('/api/todos', json={'title': ' '}).status_code, 422)
 
+    def test_todo_categories(self):
+        self.assertEqual(self.api.post('/api/todos', json={'title': 'Хліб'}).json()['category'], 'personal')
+        work = self.api.post('/api/todos', json={'title': 'Звіт', 'category': 'work'}).json()
+        self.assertEqual(work['category'], 'work')
+        moved = self.api.patch(f"/api/todos/{work['id']}", json={'category': 'personal'}).json()
+        self.assertEqual(moved['category'], 'personal')
+        self.assertEqual(self.api.post('/api/todos', json={'title': 'x', 'category': 'hobby'}).status_code, 422)
+
     def test_import(self):
         self.api.get('/api/tasks')
         r = self.api.post('/api/days/import', json={'days': {TODAY.isoformat(): {'new': 1, 'x': 1}}})

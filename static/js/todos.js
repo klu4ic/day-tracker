@@ -1,5 +1,6 @@
 /**
- * One-off todos for the selected day: add, tick off, edit, postpone to tomorrow, delete.
+ * One-off todos for the selected day, split into two blocks: work and personal.
+ * Add, tick off, edit, move between blocks, postpone to tomorrow, delete.
  * Unfinished todos from earlier days are moved to today by the server when today is listed.
  */
 import { api } from './api.js';
@@ -9,7 +10,18 @@ const short = (iso) => { const [, m, d] = iso.split('-'); return `${d}.${m}`; };
 
 const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 
-export function createTodos({ list, form, input, counter, note, toast, today }) {
+const OTHER = { work: 'personal', personal: 'work' };
+const LABEL = { work: 'Робочі', personal: 'Особисті' };
+
+export function createTodos({ root, counter, note, toast, today }) {
+  const groups = [...root.querySelectorAll('.todo-group')].map((el) => ({
+    el,
+    cat: el.dataset.cat,
+    list: el.querySelector('.todo-list'),
+    form: el.querySelector('.todo-add'),
+    input: el.querySelector('.todo-add input'),
+    count: el.querySelector('[data-count]'),
+  }));
   let day = today();
   let items = [];
   let loading = 0;
@@ -18,16 +30,25 @@ export function createTodos({ list, form, input, counter, note, toast, today }) 
 
   const editable = () => day >= today();
 
+  const tally = (list) => (list.length ? `${list.filter((t) => t.done).length}/${list.length}` : '');
+
   function render() {
-    const done = items.filter((t) => t.done).length;
-    counter.textContent = items.length ? `${done}/${items.length}` : '';
-    form.hidden = !editable();
+    counter.textContent = tally(items);
     note.hidden = editable() || items.length > 0;
-    if (!items.length) {
-      list.innerHTML = editable() ? '<p class="todo-empty">Поки порожньо. Додай справу, яку треба зробити саме сьогодні.</p>' : '';
+    groups.forEach((g) => renderGroup(g, items.filter((t) => (t.category || 'personal') === g.cat)));
+    const field = root.querySelector('.todo-edit');
+    if (field) { field.focus(); field.setSelectionRange(field.value.length, field.value.length); }
+  }
+
+  function renderGroup(g, own) {
+    g.count.textContent = tally(own);
+    g.form.hidden = !editable();
+    g.el.hidden = !editable() && !own.length;
+    if (!own.length) {
+      g.list.innerHTML = editable() ? '<p class="todo-empty">Поки порожньо.</p>' : '';
       return;
     }
-    list.innerHTML = items.map((t) => {
+    g.list.innerHTML = own.map((t) => {
       const carried = t.carry_count > 0
         ? `<span class="carried" title="Вперше заплановано на ${short(t.original_day)}">↻ ${t.carry_count > 1 ? `×${t.carry_count} · ` : ''}з ${short(t.original_day)}</span>`
         : '';
@@ -37,13 +58,16 @@ export function createTodos({ list, form, input, counter, note, toast, today }) 
       const later = !t.done && editable()
         ? `<button class="tbtn" type="button" data-a="later" data-id="${t.id}" title="Перенести на завтра">на завтра →</button>`
         : '';
+      const other = OTHER[g.cat];
+      const move = editable()
+        ? `<button class="tbtn" type="button" data-a="move" data-id="${t.id}" title="Перенести в «${LABEL[other]}»">⇄ ${LABEL[other].toLowerCase()}</button>`
+        : '';
       return `<div class="todo ${t.done ? 'done' : ''}">`
         + `<button class="tick" type="button" data-a="tick" data-id="${t.id}" aria-pressed="${t.done}" aria-label="${t.done ? 'Позначити невиконаною' : 'Виконано'}">${t.done ? CHECK : ''}</button>`
         + `<div class="todo-body">${title}${carried}</div>`
-        + `${later}<button class="tbtn x" type="button" data-a="del" data-id="${t.id}" aria-label="Видалити">✕</button></div>`;
+        + `<div class="todo-acts">${later}${move}</div>`
+        + `<button class="tbtn x" type="button" data-a="del" data-id="${t.id}" aria-label="Видалити">✕</button></div>`;
     }).join('');
-    const field = list.querySelector('.todo-edit');
-    if (field) { field.focus(); field.setSelectionRange(field.value.length, field.value.length); }
   }
 
   async function load(nextDay) {
@@ -64,8 +88,8 @@ export function createTodos({ list, form, input, counter, note, toast, today }) 
     render();
   }
 
-  async function add(title) {
-    const t = await api('POST', '/api/todos', { title, day });
+  async function add(title, category) {
+    const t = await api('POST', '/api/todos', { title, day, category });
     items = [...items.filter((x) => !x.done), t, ...items.filter((x) => x.done)];
     render();
   }
@@ -130,23 +154,25 @@ export function createTodos({ list, form, input, counter, note, toast, today }) 
     else render();
   }
 
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const title = input.value.trim();
-    if (!title) return;
-    input.disabled = true;
-    try {
-      await add(title);
-      input.value = '';
-    } catch (err) {
-      toast(err.message);
-    } finally {
-      input.disabled = false;
-      input.focus();
-    }
+  groups.forEach(({ form, input, cat }) => {
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const title = input.value.trim();
+      if (!title) return;
+      input.disabled = true;
+      try {
+        await add(title, cat);
+        input.value = '';
+      } catch (err) {
+        toast(err.message);
+      } finally {
+        input.disabled = false;
+        input.focus();
+      }
+    });
   });
 
-  list.addEventListener('click', (e) => {
+  root.addEventListener('click', (e) => {
     const b = e.target.closest('[data-a]');
     if (!b) return;
     const id = Number(b.dataset.id);
@@ -154,15 +180,16 @@ export function createTodos({ list, form, input, counter, note, toast, today }) 
     if (!t) return;
     if (b.dataset.a === 'tick') patch(id, { done: !t.done });
     else if (b.dataset.a === 'later') postpone(id);
+    else if (b.dataset.a === 'move') patch(id, { category: OTHER[t.category || 'personal'] });
     else if (b.dataset.a === 'del') remove(id, b);
     else if (b.dataset.a === 'edit' && !t.done) { editing = id; render(); }
   });
-  list.addEventListener('keydown', (e) => {
+  root.addEventListener('keydown', (e) => {
     if (!e.target.classList.contains('todo-edit')) return;
     if (e.key === 'Enter') finishEdit(e.target, true);
     if (e.key === 'Escape') finishEdit(e.target, false);
   });
-  list.addEventListener('focusout', (e) => {
+  root.addEventListener('focusout', (e) => {
     if (e.target.classList.contains('todo-edit')) finishEdit(e.target, true);
   });
 

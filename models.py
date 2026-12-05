@@ -58,6 +58,7 @@ class Todo(Base):
     id = Column(Integer, primary_key=True)
     owner_id = Column(String(64), nullable=False)
     title = Column(String(200), nullable=False)
+    category = Column(String(16), nullable=False, default="personal", server_default="personal")  # work | personal
     day = Column(Date, nullable=False)  # the day it is currently planned for
     original_day = Column(Date, nullable=False)  # the day it was first planned for
     carry_count = Column(Integer, nullable=False, default=0)

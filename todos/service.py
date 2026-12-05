@@ -10,6 +10,8 @@ from todos import repository
 
 MAX_TITLE = 200
 MAX_DAYS_AHEAD = 366
+CATEGORIES = ("work", "personal")
+DEFAULT_CATEGORY = "personal"
 
 
 class TodoError(ValueError):
@@ -27,6 +29,13 @@ def _clean_title(title) -> str:
     if len(text) > MAX_TITLE:
         raise TodoError(f"Не довше {MAX_TITLE} символів")
     return text
+
+
+def _clean_category(category) -> str:
+    value = str(category or DEFAULT_CATEGORY).strip().lower()
+    if value not in CATEGORIES:
+        raise TodoError("Невідома категорія справи")
+    return value
 
 
 def _check_planned_day(day: datetime.date, today: datetime.date) -> None:
@@ -64,11 +73,13 @@ def list_for_day(db, owner_id: str, day: datetime.date, today: datetime.date) ->
     return repository.for_day(db, owner_id, day)
 
 
-def add(db, owner_id: str, title, day: datetime.date, today: datetime.date) -> models.Todo:
+def add(db, owner_id: str, title, day: datetime.date, today: datetime.date,
+        category: Optional[str] = None) -> models.Todo:
     _check_planned_day(day, today)
     todo = models.Todo(
         owner_id=owner_id,
         title=_clean_title(title),
+        category=_clean_category(category),
         day=day,
         original_day=day,
         carry_count=0,
@@ -80,10 +91,13 @@ def add(db, owner_id: str, title, day: datetime.date, today: datetime.date) -> m
 
 
 def update(db, owner_id: str, todo_id: int, now: datetime.datetime,
-           title: Optional[str] = None, done: Optional[bool] = None) -> models.Todo:
+           title: Optional[str] = None, done: Optional[bool] = None,
+           category: Optional[str] = None) -> models.Todo:
     todo = _get(db, owner_id, todo_id)
     if title is not None:
         todo.title = _clean_title(title)
+    if category is not None:
+        todo.category = _clean_category(category)
     if done is not None:
         todo.done_at = (todo.done_at or now) if done else None
     db.commit()

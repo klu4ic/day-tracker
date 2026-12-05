@@ -366,8 +366,7 @@ async function load() {
   if (!reactor) reactor = createReactor($('stage'), $('gl'), T, () => hover);
   if (!todos) {
     todos = createTodos({
-      list: $('todos'), form: $('todoForm'), input: $('todoInput'), counter: $('todoCount'),
-      note: $('todoNote'), toast, today: TODAY,
+      root: $('todos'), counter: $('todoCount'), note: $('todoNote'), toast, today: TODAY,
     });
   }
   document.body.classList.remove('loading');

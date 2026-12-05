@@ -15,11 +15,13 @@ from todos import service
 class TodoPayload(BaseModel):
     title: str
     day: Optional[datetime.date] = None
+    category: Optional[str] = None
 
 
 class TodoChangesPayload(BaseModel):
     title: Optional[str] = None
     done: Optional[bool] = None
+    category: Optional[str] = None
 
 
 class TodoOrderPayload(BaseModel):
@@ -31,6 +33,7 @@ def serialize(todo) -> dict:
     return {
         "id": todo.id,
         "title": todo.title,
+        "category": todo.category,
         "day": todo.day.isoformat(),
         "original_day": todo.original_day.isoformat(),
         "carry_count": int(todo.carry_count or 0),
@@ -61,7 +64,7 @@ def create_router(services: TodosServices):
                  db: Session = Depends(get_db)):
         now = today()
         try:
-            todo = service.add(db, identity.user_id, body.title, body.day or now, now)
+            todo = service.add(db, identity.user_id, body.title, body.day or now, now, category=body.category)
         except service.TodoError as exc:
             raise _http_error(exc)
         return serialize(todo)
@@ -71,7 +74,7 @@ def create_router(services: TodosServices):
                     db: Session = Depends(get_db)):
         try:
             todo = service.update(db, identity.user_id, todo_id, services.now_local(),
-                                  title=body.title, done=body.done)
+                                  title=body.title, done=body.done, category=body.category)
         except service.TodoError as exc:
             raise _http_error(exc)
         return serialize(todo)
