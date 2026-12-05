@@ -84,6 +84,24 @@ class TodosServiceTest(unittest.TestCase):
         service.delete(self.db, 'u1', todo.id)
         self.assertEqual(self.titles(TODAY), [])
 
+    def test_category_defaults_to_personal_and_can_change(self):
+        from todos import service
+
+        plain = service.add(self.db, 'u1', 'купити хліб', TODAY, TODAY)
+        work = service.add(self.db, 'u1', 'звіт', TODAY, TODAY, category='work')
+        self.assertEqual((plain.category, work.category), ('personal', 'work'))
+        with self.assertRaises(service.TodoError):
+            service.add(self.db, 'u1', 'x', TODAY, TODAY, category='hobby')
+        service.update(self.db, 'u1', plain.id, NOW, category='work')
+        self.assertEqual(plain.category, 'work')
+        with self.assertRaises(service.TodoError):
+            service.update(self.db, 'u1', plain.id, NOW, category='hobby')
+        # carry-over keeps the category
+        old = service.add(self.db, 'u1', 'стара робоча', TODAY - DAY, TODAY - DAY, category='work')
+        service.list_for_day(self.db, 'u1', TODAY, TODAY)
+        self.db.refresh(old)
+        self.assertEqual((old.day, old.category), (TODAY, 'work'))
+
 
 if __name__ == '__main__':
     unittest.main()
