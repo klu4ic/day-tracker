@@ -16,6 +16,9 @@ class TodoPayload(BaseModel):
     title: str
     day: Optional[datetime.date] = None
     category: Optional[str] = None
+    energy: Optional[int] = None
+    minutes: Optional[int] = None
+    tag: Optional[str] = None
     inbox: bool = False  # true: no day, goes to the Inbox (day is ignored)
 
 
@@ -27,6 +30,9 @@ class TodoChangesPayload(BaseModel):
     title: Optional[str] = None
     done: Optional[bool] = None
     category: Optional[str] = None
+    energy: Optional[int] = None  # 0 clears
+    minutes: Optional[int] = None  # 0 clears
+    tag: Optional[str] = None  # "" clears
 
 
 class TodoOrderPayload(BaseModel):
@@ -42,6 +48,9 @@ def serialize(todo) -> dict:
         "day": todo.day.isoformat() if todo.day else None,
         "original_day": todo.original_day.isoformat() if todo.original_day else None,
         "carry_count": int(todo.carry_count or 0),
+        "energy": todo.energy,
+        "minutes": todo.minutes,
+        "tag": todo.tag,
         "done": todo.done_at is not None,
     }
 
@@ -64,6 +73,10 @@ def create_router(services: TodosServices):
         now = today()
         return [serialize(t) for t in service.list_for_day(db, identity.user_id, day or now, now)]
 
+    @router.get("/api/todos/tags")
+    def list_tags(identity: Principal = Depends(require_api_auth), db: Session = Depends(get_db)):
+        return service.list_tags(db, identity.user_id)
+
     @router.get("/api/todos/inbox")
     def list_inbox(identity: Principal = Depends(require_api_auth), db: Session = Depends(get_db)):
         return [serialize(t) for t in service.list_inbox(db, identity.user_id)]
@@ -74,7 +87,7 @@ def create_router(services: TodosServices):
         now = today()
         try:
             todo = service.add(db, identity.user_id, body.title, None if body.inbox else (body.day or now), now,
-                               category=body.category)
+                               category=body.category, energy=body.energy, minutes=body.minutes, tag=body.tag)
         except service.TodoError as exc:
             raise _http_error(exc)
         return serialize(todo)
@@ -84,7 +97,8 @@ def create_router(services: TodosServices):
                     db: Session = Depends(get_db)):
         try:
             todo = service.update(db, identity.user_id, todo_id, services.now_local(),
-                                  title=body.title, done=body.done, category=body.category)
+                                  title=body.title, done=body.done, category=body.category,
+                                  energy=body.energy, minutes=body.minutes, tag=body.tag)
         except service.TodoError as exc:
             raise _http_error(exc)
         return serialize(todo)

@@ -1,11 +1,12 @@
 /**
  * Inbox: todos without a day. Capture fast, sort later: give each one a day
  * (today, tomorrow or a picked date) and a block (work or personal), or finish it right away.
+ * Each one can carry an energy level, a time estimate and a tag; they stay with it on its day.
  * The list is collapsed by default; the capture field is always visible.
  */
 import { api } from './api.js';
+import { ENERGY, MINUTES, esc, fmtMinutes, metaBadges } from './todo-meta.js';
 
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const OTHER = { work: 'personal', personal: 'work' };
 const TAG = { work: 'роб', personal: 'ос' };
@@ -28,6 +29,24 @@ export function createInbox({ root, toast, today, onScheduled }) {
   let editing = null;
   let opened = null;
   let expanded = localStorage.getItem(OPEN_KEY) === '1';
+  let tags = [];
+  const tagList = document.createElement('datalist');
+  tagList.id = 'todoTags';
+  root.append(tagList);
+
+  function details(t) {
+    const levels = Object.entries(ENERGY).map(([n, label]) => `<button class="tbtn en-pick" type="button" data-a="energy" data-v="${n}" data-id="${t.id}" data-e="${n}" aria-pressed="${t.energy === Number(n)}">${label}</button>`).join('');
+    const times = ['<option value="0">—</option>', ...MINUTES.map((m) => `<option value="${m}" ${t.minutes === m ? 'selected' : ''}>${fmtMinutes(m)}</option>`)].join('');
+    return '<div class="todo-details">'
+      + `<div class="det"><span class="det-l">енергія</span><div class="en-row">${levels}</div></div>`
+      + `<label class="det"><span class="det-l">час</span><select class="det-in" data-f="minutes" data-id="${t.id}">${times}</select></label>`
+      + `<label class="det"><span class="det-l">тег</span><input class="det-in" data-f="tag" data-id="${t.id}" value="${esc(t.tag || '')}" maxlength="32" list="todoTags" placeholder="напр. дім, клієнт" enterkeyhint="done"></label>`
+      + '</div>';
+  }
+
+  function refreshTags() {
+    tagList.innerHTML = tags.map((x) => `<option value="${esc(x)}"></option>`).join('');
+  }
 
   function render() {
     count.textContent = items.length ? String(items.length) : '';
@@ -48,7 +67,7 @@ export function createInbox({ root, toast, today, onScheduled }) {
       const open = opened === t.id;
       return `<div class="todo ${open ? 'open' : ''}">`
         + `<button class="tick" type="button" role="checkbox" aria-checked="false" data-a="tick" data-id="${t.id}" aria-label="${esc(t.title)}">${CHECK}</button>`
-        + `<div class="todo-body">${title}<span class="cat-tag" data-cat="${cat}">${TAG[cat]}</span></div>`
+        + `<div class="todo-body">${title}${metaBadges(t)}<span class="cat-tag" data-cat="${cat}">${TAG[cat]}</span></div>`
         + `<button class="tbtn more" type="button" data-a="more" data-id="${t.id}" aria-expanded="${open}" aria-label="Розібрати справу">⋯</button>`
         + '<div class="todo-acts">'
         + `<button class="tbtn go" type="button" data-a="today" data-id="${t.id}">сьогодні</button>`
@@ -56,7 +75,7 @@ export function createInbox({ root, toast, today, onScheduled }) {
         + `<label class="tbtn pick" title="Вибрати дату">дата…<input type="date" min="${min}" data-id="${t.id}" aria-label="Запланувати на дату"></label>`
         + `<button class="tbtn" type="button" data-a="move" data-id="${t.id}" title="Змінити блок">⇄ ${NAME[OTHER[cat]]}</button>`
         + `<button class="tbtn x" type="button" data-a="del" data-id="${t.id}" aria-label="Видалити">✕</button>`
-        + '</div></div>';
+        + `</div>${open ? details(t) : ''}</div>`;
     }).join('');
     const field = list.querySelector('.todo-edit');
     if (field) { field.focus(); field.setSelectionRange(field.value.length, field.value.length); }
@@ -64,7 +83,8 @@ export function createInbox({ root, toast, today, onScheduled }) {
 
   async function load() {
     try {
-      items = await api('GET', '/api/todos/inbox');
+      [items, tags] = await Promise.all([api('GET', '/api/todos/inbox'), api('GET', '/api/todos/tags')]);
+      refreshTags();
     } catch (e) {
       toast(e.message);
     }
@@ -102,6 +122,7 @@ export function createInbox({ root, toast, today, onScheduled }) {
     try {
       const saved = await api('PATCH', `/api/todos/${id}`, changes);
       items = items.map((t) => (t.id === id ? saved : t));
+      if (saved.tag && !tags.includes(saved.tag)) { tags = [...tags, saved.tag]; refreshTags(); }
       render();
     } catch (e) {
       items = before;
@@ -170,14 +191,33 @@ export function createInbox({ root, toast, today, onScheduled }) {
     } else if (a === 'today') schedule(id, today());
     else if (a === 'tomorrow') schedule(id, nextDay(today()));
     else if (a === 'move') patch(id, { category: OTHER[t.category || 'personal'] });
+    else if (a === 'energy') {
+      const level = Number(b.dataset.v);
+      patch(id, { energy: t.energy === level ? 0 : level });
+    }
     else if (a === 'del') remove(id, b);
     else if (a === 'more') { opened = opened === id ? null : id; render(); }
     else if (a === 'edit') { editing = id; render(); }
   });
+  function saveDetail(field) {
+    const id = Number(field.dataset.id);
+    const t = items.find((x) => x.id === id);
+    if (!t) return;
+    if (field.dataset.f === 'minutes') {
+      const minutes = Number(field.value);
+      if (minutes !== (t.minutes || 0)) patch(id, { minutes });
+    } else if (field.dataset.f === 'tag') {
+      const tag = field.value.trim().replace(/^#+/, '');
+      if (tag !== (t.tag || '')) patch(id, { tag });
+    }
+  }
+
   list.addEventListener('change', (e) => {
     if (e.target.type === 'date' && e.target.value) schedule(Number(e.target.dataset.id), e.target.value);
+    else if (e.target.dataset.f) saveDetail(e.target);
   });
   list.addEventListener('keydown', (e) => {
+    if (e.target.dataset.f === 'tag' && e.key === 'Enter') { e.preventDefault(); e.target.blur(); return; }
     if (!e.target.classList.contains('todo-edit')) return;
     if (e.key === 'Enter') finishEdit(e.target, true);
     if (e.key === 'Escape') finishEdit(e.target, false);

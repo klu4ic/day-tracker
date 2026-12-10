@@ -91,6 +91,15 @@ class TrackerApiTest(unittest.TestCase):
         self.assertIsNone(back['day'])
         self.assertEqual(self.api.post(f"/api/todos/{todo['id']}/schedule", json={'day': '2000-01-01'}).status_code, 422)
 
+    def test_todo_details(self):
+        todo = self.api.post('/api/todos', json={'title': 'Йога', 'inbox': True, 'energy': 2, 'minutes': 20,
+                                                 'tag': 'здоровʼя'}).json()
+        self.assertEqual((todo['energy'], todo['minutes'], todo['tag']), (2, 20, 'здоровʼя'))
+        changed = self.api.patch(f"/api/todos/{todo['id']}", json={'minutes': 0, 'energy': 4}).json()
+        self.assertEqual((changed['energy'], changed['minutes'], changed['tag']), (4, None, 'здоровʼя'))
+        self.assertEqual(self.api.patch(f"/api/todos/{todo['id']}", json={'energy': 9}).status_code, 422)
+        self.assertEqual(self.api.get('/api/todos/tags').json(), ['здоровʼя'])
+
     def test_import(self):
         self.api.get('/api/tasks')
         r = self.api.post('/api/days/import', json={'days': {TODAY.isoformat(): {'new': 1, 'x': 1}}})
