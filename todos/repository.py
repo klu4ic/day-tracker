@@ -16,6 +16,16 @@ def for_day(db, owner_id: str, day: datetime.date) -> List[models.Todo]:
     )
 
 
+def inbox(db, owner_id: str) -> List[models.Todo]:
+    """Todos without a day, oldest first unless reordered. Done ones never stay here."""
+    return (
+        db.query(models.Todo)
+        .filter(models.Todo.owner_id == owner_id, models.Todo.day.is_(None))
+        .order_by(models.Todo.position, models.Todo.id)
+        .all()
+    )
+
+
 def open_before(db, owner_id: str, day: datetime.date) -> List[models.Todo]:
     return (
         db.query(models.Todo)
@@ -29,10 +39,12 @@ def get(db, owner_id: str, todo_id: int) -> Optional[models.Todo]:
     return db.query(models.Todo).filter(models.Todo.owner_id == owner_id, models.Todo.id == todo_id).first()
 
 
-def max_position(db, owner_id: str, day: datetime.date) -> int:
+def max_position(db, owner_id: str, day: Optional[datetime.date]) -> int:
+    """Last position in a day's list, or in the Inbox when day is None."""
     value = (
         db.query(func.max(models.Todo.position))
-        .filter(models.Todo.owner_id == owner_id, models.Todo.day == day)
+        .filter(models.Todo.owner_id == owner_id,
+                models.Todo.day.is_(None) if day is None else models.Todo.day == day)
         .scalar()
     )
     return int(value if value is not None else -1)

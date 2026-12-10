@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="{{ root_path }}/static/css/tracker.css?v={{ static_version }}"/>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" defer></script>
   <script type="importmap">{"imports": {
-    {%- for m in ["api", "reactor", "todos", "plan", "sound", "settings"] %}
+    {%- for m in ["api", "reactor", "todos", "inbox", "plan", "sound", "settings"] %}
     "{{ root_path }}/static/js/{{ m }}.js": "{{ root_path }}/static/js/{{ m }}.js?v={{ static_version }}"{{ "," if not loop.last }}
     {%- endfor %}
   }}</script>
@@ -52,6 +52,16 @@
 
       <div class="bar-h todo-h"><h2>Справи</h2><span class="mono todo-count" id="todoCount"></span></div>
       <p class="todo-empty" id="todoNote" hidden>У цей день разових справ не було.</p>
+      <div class="inbox" id="inbox">
+        <button class="todo-sub inbox-h" type="button" aria-expanded="false" aria-controls="inboxList">
+          <h3>Inbox</h3><span class="mono todo-count" data-count></span><span class="inbox-chev" aria-hidden="true">▸</span>
+        </button>
+        <form class="todo-add" autocomplete="off">
+          <input maxlength="200" placeholder="закинь справу в Inbox…" aria-label="Нова справа в Inbox">
+          <button class="btn main" type="submit" aria-label="Додати в Inbox">+</button>
+        </form>
+        <div class="todo-list" id="inboxList" hidden></div>
+      </div>
       <div id="todos">
         <div class="todo-group" data-cat="work">
           <div class="todo-sub"><h3>Робочі</h3><span class="mono todo-count" data-count></span></div>

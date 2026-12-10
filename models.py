@@ -50,7 +50,7 @@ class DayEntry(Base):
 
 
 class Todo(Base):
-    """A one-off task planned for a day. Unfinished ones move forward instead of being lost."""
+    """A one-off task planned for a day, or waiting in the Inbox (no day). Unfinished ones move forward."""
 
     __tablename__ = "todos"
     __table_args__ = (Index("ix_todos_owner_day", "owner_id", "day"),)
@@ -59,8 +59,8 @@ class Todo(Base):
     owner_id = Column(String(64), nullable=False)
     title = Column(String(200), nullable=False)
     category = Column(String(16), nullable=False, default="personal", server_default="personal")  # work | personal
-    day = Column(Date, nullable=False)  # the day it is currently planned for
-    original_day = Column(Date, nullable=False)  # the day it was first planned for
+    day = Column(Date, nullable=True)  # the day it is currently planned for; NULL = in the Inbox
+    original_day = Column(Date, nullable=True)  # the day it was first planned for; NULL until scheduled
     carry_count = Column(Integer, nullable=False, default=0)
     position = Column(Integer, nullable=False, default=0)
     done_at = Column(DateTime, nullable=True)
