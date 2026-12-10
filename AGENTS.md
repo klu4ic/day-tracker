@@ -46,4 +46,4 @@ Read `ARCHITECTURE.md` for system boundaries and `BUSINESS_RULES.md` for current
 
 - Pages are Jinja templates in `templates/`; scripts and styles live in `static/` as ES modules and plain CSS.
 - Progress and streak rules exist in `progress/service.py` and are mirrored in `static/js/tracker.js` for instant feedback. Change both together.
-- Bump `STATIC_VERSION` in `web/templates.py` when static files change.
+- `STATIC_VERSION` is a hash of `static/`, computed at startup; link static files with `?v={{ static_version }}` (ES module imports go through the import map in `tracker.html`). Versioned URLs are cached for a year, unversioned ones are revalidated (`web/static.py`).

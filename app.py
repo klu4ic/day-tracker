@@ -4,7 +4,6 @@ import os
 from zoneinfo import ZoneInfo
 
 from fastapi import FastAPI
-from fastapi.staticfiles import StaticFiles
 
 from access_control.middleware import AccessMiddleware
 from application import router_services
@@ -15,6 +14,7 @@ from dashboard.router import create_router as create_dashboard_router
 from progress.router import create_router as create_progress_router
 from tasks.router import create_router as create_tasks_router
 from todos.router import create_router as create_todos_router
+from web.static import CachedStaticFiles
 from web.templates import create_templates
 
 KYIV_TZ = ZoneInfo("Europe/Kyiv")
@@ -33,7 +33,7 @@ app = FastAPI(
     redoc_url=None,
 )
 register_exception_handlers(app)
-app.mount("/static", StaticFiles(directory="static"), name="static")
+app.mount("/static", CachedStaticFiles(directory="static"), name="static")
 templates = create_templates()
 app.add_middleware(AccessMiddleware, templates=templates)
 

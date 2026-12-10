@@ -17,6 +17,11 @@
   <link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet"/>
   <link rel="stylesheet" href="{{ root_path }}/static/css/tracker.css?v={{ static_version }}"/>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" defer></script>
+  <script type="importmap">{"imports": {
+    {%- for m in ["api", "reactor", "todos", "plan", "sound", "settings"] %}
+    "{{ root_path }}/static/js/{{ m }}.js": "{{ root_path }}/static/js/{{ m }}.js?v={{ static_version }}"{{ "," if not loop.last }}
+    {%- endfor %}
+  }}</script>
   <script type="module" src="{{ root_path }}/static/js/tracker.js?v={{ static_version }}"></script>
 </head>
 <body class="loading" data-root="{{ root_path }}">
