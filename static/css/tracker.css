@@ -5,6 +5,7 @@
    LAYOUT: реактор ліворуч, табло праворуч, внизу горизонт 21 дня */
 :root{color-scheme:dark;--bg:#050716;--bg2:#080b24;--line:rgba(140,120,255,.22);--ink:#f3f0ff;--mute:#8f93c8;--ice:#ff2bd6;--sig:#29e7ff;--c:var(--ice)}
 *{box-sizing:border-box;min-width:0}
+html{overflow-x:clip}
 body{margin:0;background:radial-gradient(900px 600px at 8% -5%,rgba(255,43,214,.22),transparent 60%),radial-gradient(900px 700px at 100% 15%,rgba(41,231,255,.14),transparent 60%),radial-gradient(1000px 600px at 50% 110%,rgba(122,60,255,.26),transparent 60%),var(--bg);background-attachment:fixed;color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
 body::before{content:"";position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(255,255,255,.018) 0 1px,transparent 1px 3px);z-index:20}
 .mono{font-family:"JetBrains Mono",monospace}
@@ -37,11 +38,17 @@ button:focus-visible{outline:2px solid var(--sig);outline-offset:2px}
 .stage.win .num{text-shadow:0 0 18px var(--sig),0 0 50px var(--sig)}
 .bar-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding-bottom:10px;border-bottom:1px solid var(--line)}
 .bar-h h2{font:700 22px/1.1 Inter,sans-serif;margin:0;letter-spacing:-.02em}
+.hist-hint{color:var(--mute);font-size:13px}
 .ghost{color:var(--mute);font-size:14px;min-height:44px;padding:0 4px;text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--line)}
 .ghost:hover{color:var(--ice)}
-.row{position:relative;display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:14px;align-items:center;padding:14px 6px 14px 0;border-bottom:1px solid var(--line);transition:background .2s}
-.row:hover{background:linear-gradient(90deg,color-mix(in oklab,var(--c) 12%,transparent),transparent 70%)}
-.key{width:34px;height:34px;display:grid;place-items:center;font:700 14px "JetBrains Mono";color:var(--c);border:1px solid color-mix(in oklab,var(--c) 55%,transparent);box-shadow:inset 0 -3px 0 color-mix(in oklab,var(--c) 30%,transparent);margin-inline-start:6px}
+.row{position:relative;display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;padding:14px 6px 14px 0;border-bottom:1px solid var(--line);transition:background .2s}
+.row:is(:hover,:focus-within){background:linear-gradient(90deg,color-mix(in oklab,var(--c) 12%,transparent),transparent 70%)}
+/* checkbox: 28px box inside a 44px touch target */
+.cb{width:44px;height:44px;display:grid;place-items:center;padding:0;margin-inline-start:2px}
+.cb svg{width:28px;height:28px;padding:5px;border:2px solid color-mix(in oklab,var(--c) 70%,transparent);color:transparent;box-shadow:inset 0 -3px 0 color-mix(in oklab,var(--c) 25%,transparent);transition:background .2s,color .2s}
+.cb:hover svg{border-color:var(--c)}
+.row.done .cb svg{background:var(--c);border-color:var(--c);color:#090418;box-shadow:0 0 12px color-mix(in oklab,var(--c) 60%,transparent)}
+.row .bar{display:none}
 .row h3{margin:0;font:600 17px/1.25 Inter;transition:color .3s,text-shadow .3s}
 .row .sub{color:var(--mute);font-size:14px}
 .row .sub em{font-style:normal;color:var(--c)}
@@ -59,8 +66,8 @@ button:focus-visible{outline:2px solid var(--sig);outline-offset:2px}
 .btn svg{width:18px;height:18px}
 .row.done h3{color:var(--c);text-shadow:0 0 14px color-mix(in oklab,var(--c) 70%,transparent)}
 .row.done::before{content:"";position:absolute;left:-1px;top:10px;bottom:10px;width:3px;background:var(--c);box-shadow:0 0 12px var(--c)}
-.row.done .key{background:var(--c);color:#090418}
 .row.done .btn.main{background:var(--c);color:#090418}
+.ctr .btn.main.on{box-shadow:0 0 14px color-mix(in oklab,var(--c) 55%,transparent)}
 .row.opt .ctr{gap:6px}
 .row .scan{position:absolute;inset:0;pointer-events:none;background:linear-gradient(100deg,transparent 30%,color-mix(in oklab,var(--c) 30%,transparent) 50%,transparent 70%);transform:translateX(-100%)}
 .row.flash .scan{animation:scan .8s ease-out}
@@ -116,10 +123,10 @@ button:focus-visible{outline:2px solid var(--sig);outline-offset:2px}
 .todo-group[data-cat=personal] .todo-sub h3{color:var(--sig)}
 .todo-acts{display:flex;gap:8px}
 .todo-acts:empty{display:none}
-.todo{display:grid;grid-template-columns:34px minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
-.tick{width:30px;height:30px;display:grid;place-items:center;border:1px solid rgba(41,231,255,.6);color:#090418;box-shadow:inset 0 0 8px rgba(41,231,255,.15)}
-.tick svg{width:16px;height:16px}
-.todo.done .tick{background:var(--sig);border-color:var(--sig);box-shadow:0 0 12px rgba(41,231,255,.6)}
+.todo{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line)}
+.tick{width:44px;height:44px;display:grid;place-items:center;padding:0}
+.tick svg{width:26px;height:26px;padding:5px;border:2px solid rgba(41,231,255,.6);color:transparent;box-shadow:inset 0 0 8px rgba(41,231,255,.15)}
+.todo.done .tick svg{background:var(--sig);border-color:var(--sig);color:#090418;box-shadow:0 0 12px rgba(41,231,255,.6)}
 .todo-body{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
 .todo-title{font-weight:500;cursor:text;overflow-wrap:anywhere}
 .todo.done .todo-title{color:var(--mute);text-decoration:line-through;text-decoration-color:rgba(41,231,255,.6);cursor:default}
@@ -128,7 +135,7 @@ button:focus-visible{outline:2px solid var(--sig);outline-offset:2px}
 .tbtn{min-height:36px;padding:0 10px;font:500 13px Inter,sans-serif;color:var(--mute);border:1px solid var(--line);white-space:nowrap}
 .tbtn:hover{color:var(--ink);border-color:var(--sig)}
 .tbtn.x:hover{border-color:#ff7aa8;color:#ff7aa8}
-@media(max-width:600px){.todo{grid-template-columns:34px minmax(0,1fr) auto}.todo .todo-acts{grid-column:2;grid-row:2;justify-self:start}.todo .tbtn.x{grid-column:3;grid-row:1}}
+.tbtn.more{display:none;min-width:44px;font-size:18px;line-height:1}
 
 /* plan editor */
 dialog.plan{width:min(760px,calc(100vw - 24px));max-height:calc(100vh - 40px);overflow:auto;padding:24px;color:var(--ink);background:#090c2a;border:1px solid var(--line);box-shadow:0 0 60px rgba(122,60,255,.35)}
@@ -188,3 +195,69 @@ dialog.plan::backdrop{background:rgba(3,4,14,.75);backdrop-filter:blur(4px)}
 .wrap{padding-bottom:calc(clamp(18px,3vw,36px) + env(safe-area-inset-bottom))}
 .toast{bottom:calc(24px + env(safe-area-inset-bottom))}
 .gate{padding-top:max(16px,env(safe-area-inset-top));padding-bottom:max(16px,env(safe-area-inset-bottom))}
+
+/* plan dialog: per-browser settings */
+.plan-settings{margin-top:22px;padding-top:14px;border-top:1px solid var(--line)}
+.plan-settings h3{font:600 13px "JetBrains Mono",monospace;text-transform:uppercase;letter-spacing:.12em;color:var(--sig);margin:0 0 8px}
+.plan-settings .chk{min-height:44px;font-size:15px}
+
+/* touch: no double-tap zoom delay, no grey tap flash, no sticky hover */
+button,.todo-title{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+@media(hover:none){
+  .row:hover{background:none}
+  .btn:hover{color:var(--mute);border-color:var(--line)}
+  .btn.main:hover{background:none;color:var(--c)}
+  .row.done .btn.main:hover{background:var(--c);color:#090418}
+}
+
+/* phones: compact, one line per task */
+@media(max-width:600px){
+  .wrap{padding-top:14px}
+  .stage{height:min(58vw,250px)}
+  .read .num{font-size:52px}
+  .read p{font-size:12px;margin-top:4px}
+  .stage .foot{left:16px;right:16px;bottom:8px;font-size:11px}
+  .stage i:nth-of-type(3){left:22px}
+  .bar-h{padding-bottom:6px}
+  .bar-h h2{font-size:19px}
+  .hist-hint{display:none}
+
+  .row,.row.opt{grid-template-columns:44px minmax(0,1fr) auto;gap:6px;padding:4px 0;min-height:56px}
+  .row .ctr{grid-column:auto;justify-content:flex-end;gap:4px}
+  .row h3{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row .sub,.row .segs{display:none}
+  .row .bar{display:block;position:absolute;left:0;bottom:-1px;height:2px;background:var(--c);box-shadow:0 0 6px var(--c);transition:width .3s;pointer-events:none}
+  .row.done::before{top:6px;bottom:6px}
+  .val{font-size:16px;min-width:40px}
+  .val small{font-size:12px}
+  .tt{font-size:12px}
+  .tt:empty{display:none}
+  .btn{padding:0 10px}
+
+  .todo-h{margin-top:22px}
+  .todo-group{margin-top:12px}
+  .todo-add{margin:10px 0 4px}
+  .todo{gap:4px;padding:2px 0}
+  .todo-body{flex-wrap:nowrap;gap:6px}
+  .todo-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:10px 0}
+  .carried{flex:none}
+  .carried .cx{display:none}
+  .tbtn{min-height:44px}
+  .tbtn.more{display:block;border:0}
+  .todo .todo-acts{display:none;grid-column:2/-1;grid-row:2;justify-self:start;flex-wrap:wrap;padding-bottom:6px}
+  .todo.open .todo-acts{display:flex}
+  .todo.open .carried .cx{display:inline}
+  .todo.open .todo-title{white-space:normal}
+
+  .hist{margin-top:26px}
+  .ticker{gap:4px 16px;font-size:13px}
+}
+@media(max-width:600px){
+  /* header: brand + actions on one line, date switcher below */
+  .top{gap:8px 6px;flex-wrap:wrap}
+  .sign{font-size:20px}
+  .streak{font-size:12px}
+  .streak b{font-size:17px}
+  .top .logout{padding:0 6px}
+  .datenav button{width:48px}
+}

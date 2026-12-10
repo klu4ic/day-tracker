@@ -27,6 +27,7 @@ export function createTodos({ root, counter, note, toast, today }) {
   let loading = 0;
   let editing = null;
   let carriedShown = false;
+  let opened = null; // todo whose actions are expanded (phones: actions hide behind ⋯)
 
   const editable = () => day >= today();
 
@@ -50,7 +51,7 @@ export function createTodos({ root, counter, note, toast, today }) {
     }
     g.list.innerHTML = own.map((t) => {
       const carried = t.carry_count > 0
-        ? `<span class="carried" title="Вперше заплановано на ${short(t.original_day)}">↻ ${t.carry_count > 1 ? `×${t.carry_count} · ` : ''}з ${short(t.original_day)}</span>`
+        ? `<span class="carried" title="Вперше заплановано на ${short(t.original_day)}">↻<span class="cx"> ${t.carry_count > 1 ? `×${t.carry_count} · ` : ''}з ${short(t.original_day)}</span></span>`
         : '';
       const title = editing === t.id
         ? `<input class="todo-edit" data-id="${t.id}" value="${esc(t.title)}" maxlength="200" aria-label="Текст справи">`
@@ -62,11 +63,13 @@ export function createTodos({ root, counter, note, toast, today }) {
       const move = editable()
         ? `<button class="tbtn" type="button" data-a="move" data-id="${t.id}" title="Перенести в «${LABEL[other]}»">⇄ ${LABEL[other].toLowerCase()}</button>`
         : '';
-      return `<div class="todo ${t.done ? 'done' : ''}">`
-        + `<button class="tick" type="button" data-a="tick" data-id="${t.id}" aria-pressed="${t.done}" aria-label="${t.done ? 'Позначити невиконаною' : 'Виконано'}">${t.done ? CHECK : ''}</button>`
+      const open = opened === t.id;
+      return `<div class="todo ${t.done ? 'done' : ''} ${open ? 'open' : ''}">`
+        + `<button class="tick" type="button" role="checkbox" aria-checked="${t.done}" data-a="tick" data-id="${t.id}" aria-label="${esc(t.title)}">${CHECK}</button>`
         + `<div class="todo-body">${title}${carried}</div>`
-        + `<div class="todo-acts">${later}${move}</div>`
-        + `<button class="tbtn x" type="button" data-a="del" data-id="${t.id}" aria-label="Видалити">✕</button></div>`;
+        + `<button class="tbtn more" type="button" data-a="more" data-id="${t.id}" aria-expanded="${open}" aria-label="Дії зі справою">⋯</button>`
+        + `<div class="todo-acts">${later}${move}`
+        + `<button class="tbtn x" type="button" data-a="del" data-id="${t.id}" aria-label="Видалити">✕</button></div></div>`;
     }).join('');
   }
 
@@ -182,6 +185,7 @@ export function createTodos({ root, counter, note, toast, today }) {
     else if (b.dataset.a === 'later') postpone(id);
     else if (b.dataset.a === 'move') patch(id, { category: OTHER[t.category || 'personal'] });
     else if (b.dataset.a === 'del') remove(id, b);
+    else if (b.dataset.a === 'more') { opened = opened === id ? null : id; render(); }
     else if (b.dataset.a === 'edit' && !t.done) { editing = id; render(); }
   });
   root.addEventListener('keydown', (e) => {
