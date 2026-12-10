@@ -49,3 +49,13 @@ def max_position(db, owner_id: str, day: Optional[datetime.date]) -> int:
     )
     return int(value if value is not None else -1)
 
+
+
+def tags(db, owner_id: str) -> List[str]:
+    rows = (
+        db.query(models.Todo.tag)
+        .filter(models.Todo.owner_id == owner_id, models.Todo.tag.isnot(None))
+        .distinct()
+        .all()
+    )
+    return sorted((r[0] for r in rows), key=str.lower)

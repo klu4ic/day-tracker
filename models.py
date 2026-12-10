@@ -63,5 +63,8 @@ class Todo(Base):
     original_day = Column(Date, nullable=True)  # the day it was first planned for; NULL until scheduled
     carry_count = Column(Integer, nullable=False, default=0)
     position = Column(Integer, nullable=False, default=0)
+    energy = Column(Integer, nullable=True)  # 1 low, 2 medium, 3 above medium, 4 high
+    minutes = Column(Integer, nullable=True)  # estimated time to do it
+    tag = Column(String(32), nullable=True)
     done_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, nullable=False, default=utcnow)

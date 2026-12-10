@@ -150,5 +150,33 @@ class TodosServiceTest(unittest.TestCase):
         self.assertEqual([t.title for t in service.reorder(self.db, 'u1', None, [b.id, a.id])], ['b', 'a'])
 
 
+    def test_details_energy_minutes_tag(self):
+        from todos import service
+
+        todo = service.add(self.db, 'u1', 'Звіт', None, TODAY, energy=3, minutes=45, tag='  #клієнт  Х ')
+        self.assertEqual((todo.energy, todo.minutes, todo.tag), (3, 45, 'клієнт Х'))
+        service.update(self.db, 'u1', todo.id, NOW, energy=1)
+        self.assertEqual((todo.energy, todo.minutes, todo.tag), (1, 45, 'клієнт Х'))
+        service.update(self.db, 'u1', todo.id, NOW, energy=0, minutes=0, tag='')
+        self.assertEqual((todo.energy, todo.minutes, todo.tag), (None, None, None))
+        for bad in ({'energy': 5}, {'energy': -1}, {'minutes': 7}, {'minutes': 485}, {'minutes': -5},
+                    {'tag': 'x' * 33}):
+            with self.subTest(**bad), self.assertRaises(service.TodoError):
+                service.update(self.db, 'u1', todo.id, NOW, **bad)
+        # details travel with the todo when it gets a day
+        service.update(self.db, 'u1', todo.id, NOW, energy=4, minutes=15, tag='дім')
+        service.schedule(self.db, 'u1', todo.id, TODAY, TODAY)
+        self.assertEqual((todo.energy, todo.minutes, todo.tag), (4, 15, 'дім'))
+
+    def test_tags_list(self):
+        from todos import service
+
+        service.add(self.db, 'u1', 'a', None, TODAY, tag='Дім')
+        service.add(self.db, 'u1', 'b', None, TODAY, tag='авто')
+        service.add(self.db, 'u1', 'c', None, TODAY, tag='Дім')
+        service.add(self.db, 'u2', 'd', None, TODAY, tag='чуже')
+        self.assertEqual(service.list_tags(self.db, 'u1'), ['авто', 'Дім'])
+
+
 if __name__ == '__main__':
     unittest.main()

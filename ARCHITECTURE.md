@@ -41,7 +41,7 @@ FastAPI app.py :8094
 | `todos/` | One-off todos per day and the Inbox (todos without a day): add, finish, edit, schedule, postpone, automatic carry-over of unfinished ones |
 | `dashboard/` | The tracker page |
 | `web/` | Shared template setup and helpers |
-| `templates/`, `static/` | Jinja pages, CSS and ES-module scripts: `tracker.js` (plan and day), `todos.js`, `inbox.js` (todos without a day), `plan.js` (plan editor), `sound.js` (Web Audio clock sounds), `reactor.js` (Three.js) |
+| `templates/`, `static/` | Jinja pages, CSS and ES-module scripts: `tracker.js` (plan and day), `todos.js`, `inbox.js` (todos without a day), `todo-meta.js` (energy/time/tag badges), `plan.js` (plan editor), `sound.js` (Web Audio clock sounds), `reactor.js` (Three.js) |
 | `migrations/` | Alembic environment, revisions and schema check |
 | `tests/` | Unit, API, migration and startup smoke tests |
 | `extra/` | systemd unit and nginx example |
@@ -64,8 +64,8 @@ The login page signs in against Supabase directly (email + password), then posts
 
 ## Database lifecycle
 
-- Revisions live in `migrations/versions/`. Current head: `20261210_01`.
-- `20261127_01` creates `tasks` and `day_entries`; `20261127_02` adds `todos`; `20261127_03` adds `day_entries.seconds` (plain `ADD COLUMN`, no rebuild); `20261205_01` adds `todos.category`; `20261210_01` makes `todos.day`/`original_day` nullable for the Inbox (batch mode: SQLite rebuilds the table).
+- Revisions live in `migrations/versions/`. Current head: `20261210_02`.
+- `20261127_01` creates `tasks` and `day_entries`; `20261127_02` adds `todos`; `20261127_03` adds `day_entries.seconds` (plain `ADD COLUMN`, no rebuild); `20261205_01` adds `todos.category`; `20261210_01` makes `todos.day`/`original_day` nullable for the Inbox (batch mode: SQLite rebuilds the table); `20261210_02` adds `todos.energy`, `minutes`, `tag` (plain `ADD COLUMN`).
 - Deployment runs `alembic upgrade head` explicitly; startup verifies the revision and refuses to start otherwise.
 
 ## Testing strategy

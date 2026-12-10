@@ -12,6 +12,9 @@ MAX_TITLE = 200
 MAX_DAYS_AHEAD = 366
 CATEGORIES = ("work", "personal")
 DEFAULT_CATEGORY = "personal"
+ENERGY_LEVELS = (1, 2, 3, 4)  # low, medium, above medium, high
+MAX_MINUTES = 8 * 60
+MAX_TAG = 32
 
 
 class TodoError(ValueError):
@@ -36,6 +39,45 @@ def _clean_category(category) -> str:
     if value not in CATEGORIES:
         raise TodoError("Невідома категорія справи")
     return value
+
+
+def _clean_energy(energy) -> Optional[int]:
+    """0 clears the level."""
+    value = int(energy)
+    if value == 0:
+        return None
+    if value not in ENERGY_LEVELS:
+        raise TodoError("Рівень енергії: від 1 до 4")
+    return value
+
+
+def _clean_minutes(minutes) -> Optional[int]:
+    """0 clears the estimate. Estimates go in 5-minute steps."""
+    value = int(minutes)
+    if value == 0:
+        return None
+    if value < 0 or value > MAX_MINUTES or value % 5:
+        raise TodoError(f"Час: кратний 5 хв, до {MAX_MINUTES // 60} год")
+    return value
+
+
+def _clean_tag(tag) -> Optional[str]:
+    """Empty clears the tag. A leading # is dropped, inner spaces collapse."""
+    text = " ".join(str(tag or "").split()).lstrip("#").strip()
+    if not text:
+        return None
+    if len(text) > MAX_TAG:
+        raise TodoError(f"Тег не довше {MAX_TAG} символів")
+    return text
+
+
+def _apply_details(todo: models.Todo, energy=None, minutes=None, tag=None) -> None:
+    if energy is not None:
+        todo.energy = _clean_energy(energy)
+    if minutes is not None:
+        todo.minutes = _clean_minutes(minutes)
+    if tag is not None:
+        todo.tag = _clean_tag(tag)
 
 
 def _check_planned_day(day: datetime.date, today: datetime.date) -> None:
@@ -73,12 +115,18 @@ def list_for_day(db, owner_id: str, day: datetime.date, today: datetime.date) ->
     return repository.for_day(db, owner_id, day)
 
 
+def list_tags(db, owner_id: str) -> List[str]:
+    """Tags already in use, for suggestions."""
+    return repository.tags(db, owner_id)
+
+
 def list_inbox(db, owner_id: str) -> List[models.Todo]:
     return repository.inbox(db, owner_id)
 
 
 def add(db, owner_id: str, title, day: Optional[datetime.date], today: datetime.date,
-        category: Optional[str] = None) -> models.Todo:
+        category: Optional[str] = None, energy: Optional[int] = None, minutes: Optional[int] = None,
+        tag: Optional[str] = None) -> models.Todo:
     """day=None puts the todo into the Inbox, to be given a day later."""
     if day is not None:
         _check_planned_day(day, today)
@@ -91,6 +139,7 @@ def add(db, owner_id: str, title, day: Optional[datetime.date], today: datetime.
         carry_count=0,
         position=repository.max_position(db, owner_id, day) + 1,
     )
+    _apply_details(todo, energy, minutes, tag)
     db.add(todo)
     db.commit()
     return todo
@@ -98,8 +147,11 @@ def add(db, owner_id: str, title, day: Optional[datetime.date], today: datetime.
 
 def update(db, owner_id: str, todo_id: int, now: datetime.datetime,
            title: Optional[str] = None, done: Optional[bool] = None,
-           category: Optional[str] = None) -> models.Todo:
+           category: Optional[str] = None, energy: Optional[int] = None,
+           minutes: Optional[int] = None, tag: Optional[str] = None) -> models.Todo:
+    """None leaves a field as it is; energy=0, minutes=0 or tag="" clear it."""
     todo = _get(db, owner_id, todo_id)
+    _apply_details(todo, energy, minutes, tag)
     if title is not None:
         todo.title = _clean_title(title)
     if category is not None:

@@ -1,11 +1,11 @@
 /**
  * One-off todos for the selected day, split into two blocks: work and personal.
- * Add, tick off, edit, move between blocks, postpone to tomorrow, send back to the Inbox, delete.
+ * New todos come in through the Inbox (inbox.js). Here: tick off, edit, move between blocks, postpone to tomorrow, send back to the Inbox, delete.
  * Unfinished todos from earlier days are moved to today by the server when today is listed.
  */
 import { api } from './api.js';
+import { esc, metaBadges } from './todo-meta.js';
 
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const short = (iso) => { const [, m, d] = iso.split('-'); return `${d}.${m}`; };
 
 const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
@@ -18,8 +18,6 @@ export function createTodos({ root, counter, note, toast, today, onToInbox }) {
     el,
     cat: el.dataset.cat,
     list: el.querySelector('.todo-list'),
-    form: el.querySelector('.todo-add'),
-    input: el.querySelector('.todo-add input'),
     count: el.querySelector('[data-count]'),
   }));
   let day = today();
@@ -43,10 +41,9 @@ export function createTodos({ root, counter, note, toast, today, onToInbox }) {
 
   function renderGroup(g, own) {
     g.count.textContent = tally(own);
-    g.form.hidden = !editable();
     g.el.hidden = !editable() && !own.length;
     if (!own.length) {
-      g.list.innerHTML = editable() ? '<p class="todo-empty">Поки порожньо.</p>' : '';
+      g.list.innerHTML = editable() ? '<p class="todo-empty">Порожньо. Справи сюди потрапляють з Inbox.</p>' : '';
       return;
     }
     g.list.innerHTML = own.map((t) => {
@@ -69,7 +66,7 @@ export function createTodos({ root, counter, note, toast, today, onToInbox }) {
       const open = opened === t.id;
       return `<div class="todo ${t.done ? 'done' : ''} ${open ? 'open' : ''}">`
         + `<button class="tick" type="button" role="checkbox" aria-checked="${t.done}" data-a="tick" data-id="${t.id}" aria-label="${esc(t.title)}">${CHECK}</button>`
-        + `<div class="todo-body">${title}${carried}</div>`
+        + `<div class="todo-body">${title}${metaBadges(t)}${carried}</div>`
         + `<button class="tbtn more" type="button" data-a="more" data-id="${t.id}" aria-expanded="${open}" aria-label="Дії зі справою">⋯</button>`
         + `<div class="todo-acts">${later}${back}${move}`
         + `<button class="tbtn x" type="button" data-a="del" data-id="${t.id}" aria-label="Видалити">✕</button></div></div>`;
@@ -91,12 +88,6 @@ export function createTodos({ root, counter, note, toast, today, onToInbox }) {
     } catch (e) {
       if (ticket === loading) { items = []; toast(e.message); }
     }
-    render();
-  }
-
-  async function add(title, category) {
-    const t = await api('POST', '/api/todos', { title, day, category });
-    items = [...items.filter((x) => !x.done), t, ...items.filter((x) => x.done)];
     render();
   }
 
@@ -175,24 +166,6 @@ export function createTodos({ root, counter, note, toast, today, onToInbox }) {
     if (save && t && title && title !== t.title) patch(id, { title });
     else render();
   }
-
-  groups.forEach(({ form, input, cat }) => {
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const title = input.value.trim();
-      if (!title) return;
-      input.disabled = true;
-      try {
-        await add(title, cat);
-        input.value = '';
-      } catch (err) {
-        toast(err.message);
-      } finally {
-        input.disabled = false;
-        input.focus();
-      }
-    });
-  });
 
   root.addEventListener('click', (e) => {
     const b = e.target.closest('[data-a]');

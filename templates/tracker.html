@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="{{ root_path }}/static/css/tracker.css?v={{ static_version }}"/>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" defer></script>
   <script type="importmap">{"imports": {
-    {%- for m in ["api", "reactor", "todos", "inbox", "plan", "sound", "settings"] %}
+    {%- for m in ["api", "reactor", "todos", "inbox", "todo-meta", "plan", "sound", "settings"] %}
     "{{ root_path }}/static/js/{{ m }}.js": "{{ root_path }}/static/js/{{ m }}.js?v={{ static_version }}"{{ "," if not loop.last }}
     {%- endfor %}
   }}</script>
@@ -65,18 +65,10 @@
       <div id="todos">
         <div class="todo-group" data-cat="work">
           <div class="todo-sub"><h3>Робочі</h3><span class="mono todo-count" data-count></span></div>
-          <form class="todo-add" autocomplete="off">
-            <input maxlength="200" placeholder="робоча справа на цей день…" aria-label="Нова робоча справа">
-            <button class="btn main" type="submit" aria-label="Додати робочу справу">+</button>
-          </form>
           <div class="todo-list"></div>
         </div>
         <div class="todo-group" data-cat="personal">
           <div class="todo-sub"><h3>Особисті</h3><span class="mono todo-count" data-count></span></div>
-          <form class="todo-add" autocomplete="off">
-            <input maxlength="200" placeholder="особиста справа на цей день…" aria-label="Нова особиста справа">
-            <button class="btn main" type="submit" aria-label="Додати особисту справу">+</button>
-          </form>
           <div class="todo-list"></div>
         </div>
       </div>
