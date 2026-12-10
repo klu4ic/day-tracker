@@ -139,6 +139,23 @@ button:focus-visible{outline:2px solid var(--sig);outline-offset:2px}
 .tbtn:hover{color:var(--ink);border-color:var(--sig)}
 .tbtn.x:hover{border-color:#ff7aa8;color:#ff7aa8}
 .tbtn.more{display:none;min-width:44px;font-size:18px;line-height:1}
+/* inbox: todos without a day */
+.inbox{margin-top:18px;padding:10px 12px 4px;border:1px dashed var(--line)}
+.inbox.has-items{border-color:rgba(255,166,61,.45)}
+.inbox-h{width:100%;justify-content:flex-start;align-items:center;min-height:36px;padding:0;text-align:left;cursor:pointer}
+.inbox-h h3{color:#ffa63d}
+.inbox-h .todo-count{color:#ffa63d}
+.inbox-chev{margin-left:auto;color:var(--mute);transition:transform .15s}
+.inbox-h[aria-expanded=true] .inbox-chev{transform:rotate(90deg)}
+.inbox .todo-add{margin-top:8px}
+.inbox .todo-list[hidden]{display:none}
+.inbox .todo:last-child{border-bottom:0}
+.inbox .todo-acts{grid-column:2/-1;grid-row:2;justify-self:start;flex-wrap:wrap;padding-bottom:6px}
+.cat-tag{font:500 11px "JetBrains Mono",monospace;text-transform:uppercase;letter-spacing:.08em;color:var(--sig);border:1px solid currentColor;padding:0 5px;opacity:.8}
+.cat-tag[data-cat=work]{color:var(--ice)}
+.tbtn.go{color:var(--ink);border-color:rgba(255,166,61,.5)}
+.tbtn.pick{position:relative;display:inline-grid;place-items:center;cursor:pointer}
+.tbtn.pick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0}
 
 /* plan editor */
 dialog.plan{width:min(760px,calc(100vw - 24px));max-height:calc(100vh - 40px);overflow:auto;padding:24px;color:var(--ink);background:#090c2a;border:1px solid var(--line);box-shadow:0 0 60px rgba(122,60,255,.35)}
@@ -243,7 +260,8 @@ button,.todo-title{touch-action:manipulation;-webkit-tap-highlight-color:transpa
   .todo{gap:4px;padding:2px 0}
   .todo-body{flex-wrap:nowrap;gap:6px}
   .todo-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:10px 0}
-  .carried{flex:none}
+  .carried,.cat-tag{flex:none}
+  .inbox{padding:8px 10px 2px;margin-top:12px}
   .carried .cx{display:none}
   .tbtn{min-height:44px}
   .tbtn.more{display:block;border:0}

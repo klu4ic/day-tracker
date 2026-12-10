@@ -1,6 +1,6 @@
 /**
  * One-off todos for the selected day, split into two blocks: work and personal.
- * Add, tick off, edit, move between blocks, postpone to tomorrow, delete.
+ * Add, tick off, edit, move between blocks, postpone to tomorrow, send back to the Inbox, delete.
  * Unfinished todos from earlier days are moved to today by the server when today is listed.
  */
 import { api } from './api.js';
@@ -13,7 +13,7 @@ const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 const OTHER = { work: 'personal', personal: 'work' };
 const LABEL = { work: 'Робочі', personal: 'Особисті' };
 
-export function createTodos({ root, counter, note, toast, today }) {
+export function createTodos({ root, counter, note, toast, today, onToInbox }) {
   const groups = [...root.querySelectorAll('.todo-group')].map((el) => ({
     el,
     cat: el.dataset.cat,
@@ -63,12 +63,15 @@ export function createTodos({ root, counter, note, toast, today }) {
       const move = editable()
         ? `<button class="tbtn" type="button" data-a="move" data-id="${t.id}" title="Перенести в «${LABEL[other]}»">⇄ ${LABEL[other].toLowerCase()}</button>`
         : '';
+      const back = !t.done && editable()
+        ? `<button class="tbtn" type="button" data-a="inbox" data-id="${t.id}" title="Повернути в Inbox, щоб розібрати пізніше">→ inbox</button>`
+        : '';
       const open = opened === t.id;
       return `<div class="todo ${t.done ? 'done' : ''} ${open ? 'open' : ''}">`
         + `<button class="tick" type="button" role="checkbox" aria-checked="${t.done}" data-a="tick" data-id="${t.id}" aria-label="${esc(t.title)}">${CHECK}</button>`
         + `<div class="todo-body">${title}${carried}</div>`
         + `<button class="tbtn more" type="button" data-a="more" data-id="${t.id}" aria-expanded="${open}" aria-label="Дії зі справою">⋯</button>`
-        + `<div class="todo-acts">${later}${move}`
+        + `<div class="todo-acts">${later}${back}${move}`
         + `<button class="tbtn x" type="button" data-a="del" data-id="${t.id}" aria-label="Видалити">✕</button></div></div>`;
     }).join('');
   }
@@ -120,6 +123,22 @@ export function createTodos({ root, counter, note, toast, today }) {
     try {
       await api('POST', `/api/todos/${id}/postpone`);
       toast('перенесено на завтра');
+    } catch (e) {
+      items = before;
+      render();
+      toast(e.message);
+    }
+  }
+
+  async function toInbox(id) {
+    const before = items;
+    items = items.filter((t) => t.id !== id);
+    if (opened === id) opened = null;
+    render();
+    try {
+      const saved = await api('POST', `/api/todos/${id}/schedule`, { day: null });
+      toast('повернуто в Inbox');
+      onToInbox(saved);
     } catch (e) {
       items = before;
       render();
@@ -183,6 +202,7 @@ export function createTodos({ root, counter, note, toast, today }) {
     if (!t) return;
     if (b.dataset.a === 'tick') patch(id, { done: !t.done });
     else if (b.dataset.a === 'later') postpone(id);
+    else if (b.dataset.a === 'inbox') toInbox(id);
     else if (b.dataset.a === 'move') patch(id, { category: OTHER[t.category || 'personal'] });
     else if (b.dataset.a === 'del') remove(id, b);
     else if (b.dataset.a === 'more') { opened = opened === id ? null : id; render(); }
@@ -200,5 +220,7 @@ export function createTodos({ root, counter, note, toast, today }) {
   return {
     load,
     reloadIfToday() { if (day === today()) load(day); },
+    /** A todo got a day elsewhere (from the Inbox): show it if that day is open. */
+    scheduled(todo) { if (todo.day === day) load(day); },
   };
 }

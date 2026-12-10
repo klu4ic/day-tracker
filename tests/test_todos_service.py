@@ -103,5 +103,52 @@ class TodosServiceTest(unittest.TestCase):
         self.assertEqual((old.day, old.category), (TODAY, 'work'))
 
 
+    def test_inbox_capture_schedule_and_back(self):
+        from todos import service
+
+        idea = service.add(self.db, 'u1', 'Розібрати гараж', None, TODAY, category='personal')
+        service.add(self.db, 'u1', 'Звіт', None, TODAY, category='work')
+        self.assertIsNone(idea.day)
+        self.assertIsNone(idea.original_day)
+        self.assertEqual([t.title for t in service.list_inbox(self.db, 'u1')], ['Розібрати гараж', 'Звіт'])
+        self.assertEqual(service.list_inbox(self.db, 'u2'), [])
+        # Inbox items are not carried over into today
+        self.assertEqual(self.titles(TODAY), [])
+
+        service.schedule(self.db, 'u1', idea.id, TODAY + DAY, TODAY)
+        self.assertEqual((idea.day, idea.original_day, idea.carry_count), (TODAY + DAY, TODAY + DAY, 0))
+        self.assertEqual([t.title for t in service.list_inbox(self.db, 'u1')], ['Звіт'])
+        self.assertEqual(self.titles(TODAY + DAY), [('Розібрати гараж', False)])
+
+        service.schedule(self.db, 'u1', idea.id, None, TODAY)
+        self.assertIsNone(idea.day)
+        self.assertEqual(idea.original_day, TODAY + DAY)
+        self.assertEqual([t.title for t in service.list_inbox(self.db, 'u1')], ['Звіт', 'Розібрати гараж'])
+
+    def test_inbox_rules(self):
+        from todos import service
+
+        todo = service.add(self.db, 'u1', 'Ідея', None, TODAY)
+        with self.assertRaises(service.TodoError):
+            service.schedule(self.db, 'u1', todo.id, TODAY - DAY, TODAY)
+        with self.assertRaises(service.TodoError):
+            service.postpone(self.db, 'u1', todo.id, TODAY)
+        with self.assertRaises(service.TodoNotFound):
+            service.schedule(self.db, 'u2', todo.id, TODAY, TODAY)
+        # finishing straight from the Inbox records it on today
+        service.update(self.db, 'u1', todo.id, NOW, done=True)
+        self.assertEqual(todo.day, NOW.date())
+        self.assertEqual(service.list_inbox(self.db, 'u1'), [])
+        with self.assertRaises(service.TodoError):
+            service.schedule(self.db, 'u1', todo.id, None, TODAY)
+
+    def test_inbox_reorder(self):
+        from todos import service
+
+        a = service.add(self.db, 'u1', 'a', None, TODAY)
+        b = service.add(self.db, 'u1', 'b', None, TODAY)
+        self.assertEqual([t.title for t in service.reorder(self.db, 'u1', None, [b.id, a.id])], ['b', 'a'])
+
+
 if __name__ == '__main__':
     unittest.main()

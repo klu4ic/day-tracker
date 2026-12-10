@@ -73,9 +73,15 @@ def list_for_day(db, owner_id: str, day: datetime.date, today: datetime.date) ->
     return repository.for_day(db, owner_id, day)
 
 
-def add(db, owner_id: str, title, day: datetime.date, today: datetime.date,
+def list_inbox(db, owner_id: str) -> List[models.Todo]:
+    return repository.inbox(db, owner_id)
+
+
+def add(db, owner_id: str, title, day: Optional[datetime.date], today: datetime.date,
         category: Optional[str] = None) -> models.Todo:
-    _check_planned_day(day, today)
+    """day=None puts the todo into the Inbox, to be given a day later."""
+    if day is not None:
+        _check_planned_day(day, today)
     todo = models.Todo(
         owner_id=owner_id,
         title=_clean_title(title),
@@ -100,6 +106,9 @@ def update(db, owner_id: str, todo_id: int, now: datetime.datetime,
         todo.category = _clean_category(category)
     if done is not None:
         todo.done_at = (todo.done_at or now) if done else None
+        if done and todo.day is None:
+            # Finished straight from the Inbox: it counts as done today.
+            _place_on(db, todo, now.date())
     db.commit()
     return todo
 
@@ -109,6 +118,8 @@ def postpone(db, owner_id: str, todo_id: int, today: datetime.date) -> models.To
     todo = _get(db, owner_id, todo_id)
     if todo.done_at is not None:
         raise TodoError("Виконану справу не переносять")
+    if todo.day is None:
+        raise TodoError("Справа в Inbox: спершу признач їй день")
     target = max(todo.day, today) + datetime.timedelta(days=1)
     _check_planned_day(target, today)
     todo.day = target
@@ -118,15 +129,41 @@ def postpone(db, owner_id: str, todo_id: int, today: datetime.date) -> models.To
     return todo
 
 
+def _place_on(db, todo: models.Todo, day: Optional[datetime.date]) -> None:
+    todo.position = repository.max_position(db, todo.owner_id, day) + 1
+    todo.day = day
+    if day is not None and todo.original_day is None:
+        todo.original_day = day
+
+
+def schedule(db, owner_id: str, todo_id: int, day: Optional[datetime.date],
+             today: datetime.date) -> models.Todo:
+    """Give an open todo a day (today or later), or send it back to the Inbox with day=None.
+
+    Choosing a day by hand is not a carry-over, so the carry counter stays as it was.
+    """
+    todo = _get(db, owner_id, todo_id)
+    if todo.done_at is not None:
+        raise TodoError("Виконану справу не переносять")
+    if day is not None:
+        _check_planned_day(day, today)
+    if todo.day != day:
+        _place_on(db, todo, day)
+    db.commit()
+    return todo
+
+
 def delete(db, owner_id: str, todo_id: int) -> None:
     db.delete(_get(db, owner_id, todo_id))
     db.commit()
 
 
-def reorder(db, owner_id: str, day: datetime.date, ids: List[int]) -> List[models.Todo]:
-    items = {todo.id: todo for todo in repository.for_day(db, owner_id, day)}
+def reorder(db, owner_id: str, day: Optional[datetime.date], ids: List[int]) -> List[models.Todo]:
+    """Reorder a day's list, or the Inbox when day is None."""
+    load = (lambda: repository.inbox(db, owner_id)) if day is None else (lambda: repository.for_day(db, owner_id, day))
+    items = {todo.id: todo for todo in load()}
     for position, todo_id in enumerate(ids):
         if todo_id in items:
             items[todo_id].position = position
     db.commit()
-    return repository.for_day(db, owner_id, day)
+    return load()

@@ -1,6 +1,7 @@
 import { api, ROOT } from './api.js';
 import { createReactor } from './reactor.js';
 import { createTodos } from './todos.js';
+import { createInbox } from './inbox.js';
 import { createPlanEditor } from './plan.js';
 import { chime, isMuted, setMuted, tick } from './sound.js';
 import { setShowPlay, showPlay } from './settings.js';
@@ -50,6 +51,7 @@ let run = null;      // the one running timer: { k, id, t0, notified }
 let reactor = null;
 let hover = -1;
 let todos = null;
+let inbox = null;
 let todosDay = null;
 const boxUndo = new Map(); // 'day|taskKey' -> value before the checkbox was ticked
 
@@ -377,7 +379,10 @@ async function load() {
   if (!todos) {
     todos = createTodos({
       root: $('todos'), counter: $('todoCount'), note: $('todoNote'), toast, today: TODAY,
+      onToInbox: (todo) => inbox.received(todo),
     });
+    inbox = createInbox({ root: $('inbox'), toast, today: TODAY, onScheduled: (todo) => todos.scheduled(todo) });
+    inbox.load();
   }
   document.body.classList.remove('loading');
   sync('синхр. ✓');

@@ -79,6 +79,18 @@ class TrackerApiTest(unittest.TestCase):
         self.assertEqual(moved['category'], 'personal')
         self.assertEqual(self.api.post('/api/todos', json={'title': 'x', 'category': 'hobby'}).status_code, 422)
 
+    def test_todo_inbox(self):
+        todo = self.api.post('/api/todos', json={'title': 'Колись', 'inbox': True, 'category': 'work'}).json()
+        self.assertIsNone(todo['day'])
+        self.assertEqual([t['title'] for t in self.api.get('/api/todos/inbox').json()], ['Колись'])
+        self.assertEqual(self.api.get('/api/todos').json(), [])
+        planned = self.api.post(f"/api/todos/{todo['id']}/schedule", json={'day': TODAY.isoformat()}).json()
+        self.assertEqual(planned['day'], TODAY.isoformat())
+        self.assertEqual(self.api.get('/api/todos/inbox').json(), [])
+        back = self.api.post(f"/api/todos/{todo['id']}/schedule", json={'day': None}).json()
+        self.assertIsNone(back['day'])
+        self.assertEqual(self.api.post(f"/api/todos/{todo['id']}/schedule", json={'day': '2000-01-01'}).status_code, 422)
+
     def test_import(self):
         self.api.get('/api/tasks')
         r = self.api.post('/api/days/import', json={'days': {TODAY.isoformat(): {'new': 1, 'x': 1}}})

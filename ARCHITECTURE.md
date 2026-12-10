@@ -38,10 +38,10 @@ FastAPI app.py :8094
 | `integrations/supabase_auth.py` | Supabase Auth HTTP client (verify user, refresh session) |
 | `tasks/` | Daily task definitions: defaults, validation, create/update/archive/reorder |
 | `progress/` | Day values, reset, import from the browser, progress and streak rules |
-| `todos/` | One-off todos per day: add, finish, edit, postpone, automatic carry-over of unfinished ones |
+| `todos/` | One-off todos per day and the Inbox (todos without a day): add, finish, edit, schedule, postpone, automatic carry-over of unfinished ones |
 | `dashboard/` | The tracker page |
 | `web/` | Shared template setup and helpers |
-| `templates/`, `static/` | Jinja pages, CSS and ES-module scripts: `tracker.js` (plan and day), `todos.js`, `plan.js` (plan editor), `sound.js` (Web Audio clock sounds), `reactor.js` (Three.js) |
+| `templates/`, `static/` | Jinja pages, CSS and ES-module scripts: `tracker.js` (plan and day), `todos.js`, `inbox.js` (todos without a day), `plan.js` (plan editor), `sound.js` (Web Audio clock sounds), `reactor.js` (Three.js) |
 | `migrations/` | Alembic environment, revisions and schema check |
 | `tests/` | Unit, API, migration and startup smoke tests |
 | `extra/` | systemd unit and nginx example |
@@ -54,7 +54,7 @@ Routers call services. Services use repositories, models and pure helpers. `prog
 
 - `tasks`: one row per task of a user (`owner_id` = Supabase user id). `key` is unique per user and immutable; tasks are archived, never deleted.
 - `day_entries`: the value of one task on one day (`task_id + day` unique). Count tasks store pieces, check tasks 0/1, timer tasks seconds. `seconds` is time tracked with the play button for non-timer tasks; value and seconds are written independently.
-- `todos`: one-off items. `day` is the day an item is currently planned for, `original_day` the first one, `carry_count` how many times it moved. Carry-over happens lazily when today's list is requested, so no scheduler is needed.
+- `todos`: one-off items. `day` is the day an item is currently planned for (`NULL` = in the Inbox), `original_day` the first one (`NULL` until it gets a day), `carry_count` how many times it moved. Carry-over happens lazily when today's list is requested, so no scheduler is needed.
 
 Every query is scoped by `owner_id`, so several allowed accounts never see each other's data.
 
@@ -64,8 +64,8 @@ The login page signs in against Supabase directly (email + password), then posts
 
 ## Database lifecycle
 
-- Revisions live in `migrations/versions/`. Current head: `20261127_03`.
-- `20261127_01` creates `tasks` and `day_entries`; `20261127_02` adds `todos`; `20261127_03` adds `day_entries.seconds` (plain `ADD COLUMN`, no rebuild).
+- Revisions live in `migrations/versions/`. Current head: `20261210_01`.
+- `20261127_01` creates `tasks` and `day_entries`; `20261127_02` adds `todos`; `20261127_03` adds `day_entries.seconds` (plain `ADD COLUMN`, no rebuild); `20261205_01` adds `todos.category`; `20261210_01` makes `todos.day`/`original_day` nullable for the Inbox (batch mode: SQLite rebuilds the table).
 - Deployment runs `alembic upgrade head` explicitly; startup verifies the revision and refuses to start otherwise.
 
 ## Testing strategy
