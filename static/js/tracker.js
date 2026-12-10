@@ -3,6 +3,7 @@ import { createReactor } from './reactor.js';
 import { createTodos } from './todos.js';
 import { createPlanEditor } from './plan.js';
 import { chime, isMuted, setMuted, tick } from './sound.js';
+import { setShowPlay, showPlay } from './settings.js';
 
 const ICONS = {
   plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/></svg>',
@@ -50,6 +51,7 @@ let reactor = null;
 let hover = -1;
 let todos = null;
 let todosDay = null;
+const boxUndo = new Map(); // 'day|taskKey' -> value before the checkbox was ticked
 
 const val = (k, id) => Math.max(0, Number(S[k]?.[id]) || 0);
 const frac = (t, v) => Math.min(v / t.target, 1);
@@ -128,34 +130,36 @@ function segs(t, v) {
 
 function rowHTML(t, i) {
   const v = tv(cur, t);
-  const done = frac(t, v) >= 1;
+  const f = frac(t, v);
+  const done = f >= 1;
   const id = esc(t.id);
-  let ctr;
+  const name = esc(t.name);
+  let ctr = '';
   if (t.kind === 'count') {
-    ctr = `<button class="btn" data-a="dec" data-id="${id}" aria-label="Мінус">−</button>`
+    ctr = `<button class="btn" data-a="dec" data-id="${id}" aria-label="Мінус: ${name}">−</button>`
       + `<span class="val">${v}<small>/${t.target}</small></span>`
-      + `<button class="btn main" data-a="inc" data-id="${id}" aria-label="Плюс один">+</button>`;
-  } else if (t.kind === 'check') {
-    ctr = `<button class="btn main" data-a="tog" data-id="${id}" aria-pressed="${done}" style="padding:0 16px;font-size:15px">${done ? `${UI.check} є` : 'зроблено'}</button>`;
-  } else {
-    const on = run && run.k === cur && run.id === t.id;
+      + `<button class="btn main" data-a="inc" data-id="${id}" aria-label="Плюс один: ${name}">+</button>`;
+  } else if (t.kind === 'timer') {
+    const on = isRunning(t);
     ctr = `<span class="val" id="t-${id}">${fmtT(v)}</span>`
-      + `<button class="btn" data-a="treset" data-id="${id}" aria-label="Обнулити таймер">↺</button>`
-      + (done ? '' : `<button class="btn" data-a="tdone" data-id="${id}" aria-label="Позначити виконаною" title="Зарахувати як виконану">${UI.check}</button>`)
-      + `<button class="btn main" data-a="timer" data-id="${id}" aria-label="${on ? 'Пауза' : 'Старт'}">${on ? UI.pause : UI.play}</button>`;
+      + `<button class="btn main ${on ? 'on' : ''}" data-a="timer" data-id="${id}" aria-label="${on ? 'Пауза' : 'Старт'}: ${name}">${on ? UI.pause : UI.play}</button>`;
   }
   if (t.kind !== 'timer') {
     const on = isRunning(t);
     const sec = spent(cur, t);
-    ctr = `<span class="tt ${on ? 'on' : ''}" id="tt-${id}">${on || sec >= 1 ? fmtT(sec) : ''}</span>`
-      + `<button class="btn play ${on ? 'on' : ''}" data-a="timer" data-id="${id}" aria-pressed="${on}" aria-label="${on ? 'Зупинити облік часу' : 'Почати облік часу'}" title="${on ? 'Пауза' : 'Засікти час'}">${on ? UI.pause : UI.play}</button>`
-      + ctr;
+    // the ▶ button is optional (settings); a running one stays visible so it can be stopped
+    const play = on || showPlay()
+      ? `<button class="btn play ${on ? 'on' : ''}" data-a="timer" data-id="${id}" aria-pressed="${on}" aria-label="${on ? 'Зупинити облік часу' : 'Почати облік часу'}: ${name}" title="${on ? 'Пауза' : 'Засікти час'}">${on ? UI.pause : UI.play}</button>`
+      : '';
+    ctr = `<span class="tt ${on ? 'on' : ''}" id="tt-${id}">${on || sec >= 1 ? fmtT(sec) : ''}</span>${play}${ctr}`;
   }
   const hint = esc(t.hint) + (t.opt ? `${t.hint ? ' · ' : ''}<em>опц.</em>` : '');
-  return `<div class="row ${done ? 'done' : ''} ${t.opt ? 'opt' : ''}" data-i="${i}" id="c-${id}" style="--c:${t.c}">`
-    + `<span class="key">${i < 9 ? i + 1 : ''}</span>`
-    + `<div><h3>${esc(t.name)}</h3><div class="sub">${hint}</div>${segs(t, v)}</div>`
-    + `<div class="ctr">${ctr}</div><div class="scan"></div></div>`;
+  const box = `<button class="cb" type="button" role="checkbox" aria-checked="${done}" data-a="box" data-id="${id}"`
+    + ` aria-label="${name}"${i < 9 ? ` aria-keyshortcuts="${i + 1}" title="${done ? 'Зняти позначку' : 'Виконано'} · клавіша ${i + 1}"` : ''}>${UI.check}</button>`;
+  return `<div class="row ${done ? 'done' : ''} ${t.opt ? 'opt' : ''} ${t.kind === 'check' ? 'only-box' : ''}" data-i="${i}" id="c-${id}" style="--c:${t.c}">`
+    + box
+    + `<div class="what"><h3 title="${name}">${name}</h3><div class="sub">${hint}</div>${segs(t, v)}</div>`
+    + `<div class="ctr">${ctr}</div><i class="bar" id="b-${id}" style="width:${Math.round(f * 100)}%"></i><div class="scan"></div></div>`;
 }
 
 function render() {
@@ -249,6 +253,19 @@ function act(a, id) {
   if (a === 'inc') setVal(cur, id, val(cur, id) + 1);
   else if (a === 'dec') setVal(cur, id, Math.max(0, val(cur, id) - 1));
   else if (a === 'tog') setVal(cur, id, val(cur, id) >= 1 ? 0 : 1);
+  else if (a === 'box') {
+    // checkbox: tick = count the task as fully done; untick = back to the value it had before the tick (or 0)
+    const slot = `${cur}|${id}`;
+    if (run && run.k === cur && run.id === id && t.kind === 'timer') stopRun();
+    if (tv(cur, t) >= t.target) {
+      const prev = boxUndo.get(slot);
+      boxUndo.delete(slot);
+      setVal(cur, id, prev !== undefined && prev < t.target ? prev : 0);
+    } else {
+      boxUndo.set(slot, val(cur, id));
+      setVal(cur, id, t.target);
+    }
+  }
   else if (a === 'timer') {
     if (run && run.k === cur && run.id === id) { stopRun(); chime(false); }
     else {
@@ -256,13 +273,6 @@ function act(a, id) {
       run = { k: cur, id, t0: Date.now(), notified: before.v >= t.target };
       chime(true);
     }
-  } else if (a === 'tdone') {
-    // done without (or with part of) the timer: count it as the full target
-    if (run && run.k === cur && run.id === id) stopRun();
-    setVal(cur, id, Math.max(val(cur, id), t.target));
-  } else if (a === 'treset') {
-    if (run && run.k === cur && run.id === id) run = null;
-    setVal(cur, id, 0);
   }
 
   render();
@@ -425,6 +435,8 @@ setInterval(() => {
         const on = Math.floor(Math.min(sec, t.target) / (t.target / 12));
         [...sg.children].forEach((x, j) => { x.className = j < on ? 'on' : ''; });
       }
+      const bar = document.getElementById(`b-${t.id}`);
+      if (bar) bar.style.width = `${Math.round(Math.min(sec / t.target, 1) * 100)}%`;
       reactor?.update(T.map((x) => frac(x, tv(cur, x))), pct(cur));
     }
     const total = T.reduce((acc, x) => acc + spent(cur, x), 0);
@@ -434,7 +446,7 @@ setInterval(() => {
     run.notified = true;
     toast(`${t.name.toLowerCase()} ✓`);
     reactor?.burst(T.indexOf(t), false);
-    document.getElementById(`c-${t.id}`)?.classList.add('done');
+    render();
   }
   if (ticks % 30 === 0) {
     const { k, id, notified } = run;
@@ -453,5 +465,9 @@ function renderMute() {
 }
 $('muteBtn').addEventListener('click', () => { setMuted(!isMuted()); renderMute(); });
 renderMute();
+
+/* ---------- display settings ---------- */
+$('setPlay').checked = showPlay();
+$('setPlay').addEventListener('change', (e) => { setShowPlay(e.target.checked); render(); });
 
 boot();

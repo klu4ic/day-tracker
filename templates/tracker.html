@@ -69,7 +69,7 @@
   </div>
 
   <section class="hist">
-    <div class="bar-h"><h2>21 день</h2><span class="mono" style="color:var(--mute);font-size:13px">клік по дню → відкрити</span></div>
+    <div class="bar-h"><h2>21 день</h2><span class="mono hist-hint">клік по дню → відкрити</span></div>
     <div class="sky" id="cells"></div>
     <div class="days"><span id="dFrom"></span><span>сьогодні</span></div>
     <div class="ticker">
@@ -98,6 +98,11 @@
     <button class="btn main" type="submit">додати</button>
   </form>
   <p class="err" id="planErr" role="alert"></p>
+  <div class="plan-settings">
+    <h3>Налаштування</h3>
+    <label class="chk"><input type="checkbox" id="setPlay"> кнопка ▶ для обліку часу у звичайних задачах</label>
+    <p class="plan-note">Задачі-таймери мають ▶ завжди. Налаштування памʼятається в цьому браузері.</p>
+  </div>
 </dialog>
 
 <div class="toast" id="toast" role="status"></div>
